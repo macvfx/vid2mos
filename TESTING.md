@@ -1,12 +1,14 @@
 # Testing vid2mos-hardened
 
+Part of [vid2mos](README.md): see the main page for the other tools.
+
 How to check the script on a machine, and what has been learned so far. Tested with Archiware P5
 8.0.6 on macOS.
 
 ## 1. Quick checks (no P5 needed)
 
 ```bash
-./test-vid2mos.sh                              # 106 checks on synthetic media
+./test-vid2mos.sh                              # checks on synthetic media
 ./test-vid2mos.sh --compare /path/to/original-vid2mos.sh   # also shows what the original does
 sudo ./batch-vid2mos.sh /path/to/copies-of-real-media      # per-file report, optional --original
 ```

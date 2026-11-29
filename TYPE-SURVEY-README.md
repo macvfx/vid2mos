@@ -1,5 +1,7 @@
 # `type-survey.sh`
 
+Part of [vid2mos](README.md): see the main page for the other tools.
+
 Survey **every** file extension under a storage folder (not just `size-survey.sh`'s fixed list of 15 extensions), summarize counts, sizes, and read-time estimates, and optionally sample-probe candidate formats against both Archiware P5's bundled `ffmpeg` and your custom-compiled `ffmpeg`.
 
 The goal is to discover what post-production video formats actually live on your storage and verify which additional extensions are safe to point `vid2mos-hardened.sh` (and Archiware P5's preview step) at.

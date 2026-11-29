@@ -1,5 +1,7 @@
 # Checking whether a video file is real
 
+Part of [vid2mos](README.md): see the main page for the other tools.
+
 When a preview fails, a decode errors or a restore looks wrong, the question is usually: is this
 a real, complete movie, or something else wearing a movie's name? This guide covers the checks,
 cheapest first, using tools already on a Mac (`ls`, `stat`, `file`, `xxd`, `mdls`, `xattr`) plus

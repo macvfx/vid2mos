@@ -1,5 +1,7 @@
 # Inspect Movies
 
+Part of [vid2mos](README.md): see the main page for the other tools.
+
 [`inspect-movies.sh`](inspect-movies.sh) reads a text file of movie paths, shows a quick survey
 of every entry, and saves diagnostic reports. A full run then optionally copies the movies,
 checks decoding, generates previews with `vid2mos-hardened.sh`, and calculates SHA-256 hashes.
@@ -150,7 +152,7 @@ VID2MOS_FFMPEG="$(command -v ffmpeg)" VID2MOS_FFPROBE="$(command -v ffprobe)" \
 The inspector sets `VID2MOS_MODE=test`, redirects preview images and logs into the current
 item's `output/` folder, and clears `VID2MOS_SHARED_DIR`. Versions supporting test mode stay
 out of production logs. Older versions may still write to syslog. See the
-[main README](README.md) for the preview script's settings and version-specific behavior.
+[full guide](VID2MOS-HARDENED-README.md) for the preview script's settings and version-specific behavior.
 Survey-only runs do not execute or require the preview script.
 
 ## Terminal progress and cancellation
