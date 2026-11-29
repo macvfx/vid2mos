@@ -25,6 +25,9 @@ DIR=""; REPORT="/tmp/vid2mos-sizes-$(date +%Y%m%d-%H%M%S).tsv"; RATE=400; TIMEOU
 FFPROBE="${AWPST_SRV_HOME:-/usr/local/aw}/bin/ffprobe"
 while [ $# -gt 0 ]; do
     case "$1" in
+        --report|--rate|--timeout|--ffprobe) [ $# -ge 2 ] || { echo "$1 needs a value"; exit 2; };;
+    esac
+    case "$1" in
         --report)  REPORT="$2"; shift 2;;
         --rate)    RATE="$2"; shift 2;;
         --timeout) TIMEOUT="$2"; shift 2;;

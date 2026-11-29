@@ -45,6 +45,23 @@ If your custom-compiled `ffmpeg` and `ffprobe` live elsewhere (for example `/opt
 
 ---
 
+## Probe Verdicts
+
+`--probe` answers "can at least one sample be decoded", so one good sample out of three is enough for `ADD`: read the `1/3` counts too. Probe results are printed in the terminal only, not written to the report.
+
+| Verdict | Meaning |
+|---|---|
+| `ADD (P5 ok)` | P5's `ffmpeg` decoded a frame of at least one sample |
+| `ADD (needs custom ffmpeg)` | Only the custom `ffmpeg` did |
+| `ADD via custom (P5 timed out)` | The custom `ffmpeg` did; P5's was stopped after 30 s on at least one sample, so it was not fully judged |
+| `... (skip no-video)` | As above, but some samples have no video stream |
+| `NO_VIDEO_STREAM` | Every sample was read and none has a video stream |
+| `UNSUPPORTED` | No sample could be decoded. If `ffprobe` could not read the file at all (damaged, or a format it does not know), the extension is also listed under "Has files ffprobe cannot read" |
+| `TIMED OUT (not judged)` | Nothing decoded, and at least one call was stopped after 30 s. Try again when the storage is quiet |
+| `EMPTY (0-byte files)` | Only 0-byte files of this type, so nothing to probe |
+
+---
+
 ## Category Meanings
 
 Extensions are case-folded to lowercase (`MOV` and `mov` are grouped together) and tagged relative to the rest of the `vid2mos` repo:

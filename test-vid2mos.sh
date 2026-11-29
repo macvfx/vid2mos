@@ -430,6 +430,51 @@ if [ -x "$SURVEY" ]; then
     check "survey flags files inside a library"          'printf "%s" "$out" | grep -q "^Inside .fcpbundle: 1"'
     check "survey counts files too big for the timeout"  'printf "%s" "$out" | grep -q "1 file(s) take longer than the 2s timeout"'
     check "survey report has one row per file"           '[ "$(grep -c . "$SV/r.tsv")" -eq 3 ]'
+    perl -e 'alarm 10; exec @ARGV' "$SURVEY" "$SV/m" --report > /dev/null 2>&1; src=$?
+    check "survey refuses an option with no value"       '[ $src -eq 2 ]'
+fi
+
+echo
+echo "type-survey.sh"
+TYPES="$HERE/type-survey.sh"
+if [ -x "$TYPES" ]; then
+    TV="$WORK/types"; mkdir -p "$TV/m/Lib.fcpbundle/E" "$TV/empty" "$TV/fake" "$TV/one"
+    gen "$TV/m/Été.MOV"   -f lavfi -i testsrc=duration=3:size=160x120:rate=10 -c:v mpeg4
+    gen "$TV/m/short.avi" -f lavfi -i testsrc=duration=0.5:size=160x120:rate=10 -c:v mjpeg
+    gen "$TV/m/sound.mts" -f lavfi -i sine=duration=2 -c:a mp2 -f mpegts
+    gen "$TV/m/v.mxf"     -f lavfi -i testsrc=duration=2:size=160x120:rate=25 -c:v mpeg2video
+    gen "$TV/m/a.mxf"     -f lavfi -i sine=duration=2:sample_rate=48000 -c:a pcm_s16le -f mov   # ffmpeg writes no sound-only MXF; the probe reads content, not names
+    mkfile 1m "$TV/m/zeros.r3d"
+    : > "$TV/m/empty.flv"; echo x > "$TV/m/Lib.fcpbundle/E/n.txt"; echo x > "$TV/m/._side.mov"
+    ln -s "$TV/m/short.avi" "$TV/m/link.avi"; ln -s "$TV/m" "$TV/link"; : > "$TV/empty/a.mov"
+    tsv() { "$TYPES" "$@" --p5-bin "$BIN_DIR" --custom-bin "$BIN_DIR" 2>&1; }
+    row() { printf '%s\n' "$out" | sed -n '/Compatibility/,$p' | grep "^$1 " | grep -q -- "$2"; }
+    out=$(tsv "$TV/m" --probe --report "$TV/r.tsv"); src=$?
+    check "types counts files, not links or ._ files"    '[ $src -eq 0 ] && printf "%s" "$out" | grep -q "^Total files: 8 .*skipped: 1$"'
+    check "types folds case and flags library files"     'grep -q "^mov	typical	1	" "$TV/r.tsv" && grep -q "^txt	.*	1$" "$TV/r.tsv"'
+    check "types: a readable movie is ADD"               'row mov "1/1 .*ADD (P5 ok)"'
+    check "types: a clip under 1 s is ADD"               'row avi "1/1 .*ADD (P5 ok)"'
+    check "types: sound only is NO_VIDEO_STREAM"         'row mts NO_VIDEO_STREAM'
+    check "types: video and sound-only mix says skip"    'row mxf "1/2 .*ADD (skip no-video)"'
+    check "types: an unreadable file is UNSUPPORTED"     'row r3d UNSUPPORTED'
+    check "types: ...and is not called audio-only"       'printf "%s\n" "$out" | grep "audio/data-only" | grep -qv "\.r3d" && printf "%s\n" "$out" | grep "cannot read" | grep -q "\.r3d"'
+    check "types: 0-byte files are EMPTY, not judged"    'row flv "EMPTY" && ! printf "%s\n" "$out" | grep "Unsupported by" | grep -q flv'
+    out=$(tsv "$TV/empty" --probe --report "$TV/e.tsv"); src=$?
+    check "types: only empty files gives no error"       '[ $src -eq 0 ] && row mov EMPTY && ! printf "%s" "$out" | grep -q "No such file"'
+    out=$(tsv "$TV/link" --report "$TV/l.tsv")
+    check "types: the folder may be a symbolic link"     'printf "%s" "$out" | grep -q "^Total files: 8 "'
+    out=$(tsv "$TV/one" --report "$TV/one/in.tsv")
+    check "types: its own report is not counted"         '[ -s "$TV/one/in.tsv" ] && printf "%s" "$out" | grep -q "^Total files: 0 "'
+    perl -e 'alarm 10; exec @ARGV' "$TYPES" "$TV/m" --report > /dev/null 2>&1; src=$?
+    check "types refuses an option with no value"        '[ $src -eq 2 ]'
+    out=$(tsv "$TV/m" --report "$TV/nowhere/r.tsv"); src=$?
+    check "types refuses a report it cannot write"       '[ $src -eq 2 ] && printf "%s" "$out" | grep -q "^cannot write the report"'
+    printf '#!/bin/bash\nexec sleep 100\n' > "$TV/fake/ffprobe"; cp "$TV/fake/ffprobe" "$TV/fake/ffmpeg"; chmod +x "$TV/fake/"*
+    rm -f "$TV/one/in.tsv"; cp "$TV/m/short.avi" "$TV/one/"
+    out=$("$TYPES" "$TV/one" --probe --p5-bin "$TV/fake" --custom-bin "$BIN_DIR" --report "$TV/t.tsv" 2>&1)
+    check "types: a P5 timeout is named, not no-video"   'row avi "ADD via custom (P5 timed out)" && ! printf "%s" "$out" | grep -q "audio/data-only"'
+    out=$("$TYPES" "$TV/one" --probe --p5-bin "$TV/fake" --custom-bin "$TV/none" --report "$TV/t.tsv" 2>&1)
+    check "types: only timeouts is not judged"           'row avi "TIMED OUT (not judged)"'
 fi
 
 echo

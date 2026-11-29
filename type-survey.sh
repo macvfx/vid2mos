@@ -29,6 +29,10 @@ CUSTOM_BIN="${VID2MOS_FALLBACK_BIN_DIR:-/usr/local/bin}"
 
 while [ $# -gt 0 ]; do
     case "$1" in
+        --report|--rate|--timeout|--samples|--min-mb|--p5-bin|--custom-bin)
+            [ $# -ge 2 ] || { echo "$1 needs a value" >&2; exit 2; };;
+    esac
+    case "$1" in
         --report)     REPORT="$2"; shift 2;;
         --rate)       RATE="$2"; shift 2;;
         --timeout)    TIMEOUT="$2"; shift 2;;
@@ -50,6 +54,12 @@ for n_arg in "$RATE" "$TIMEOUT" "$SAMPLES" "$MIN_MB"; do
 done
 [ "$SAMPLES" -ge 1 ] || { echo "--samples must be >= 1" >&2; exit 2; }
 
+# Found out now, not after a long survey. An existing report is left alone; a new empty one is
+# removed again, so a report written inside <folder> is not counted as one of its files.
+had_report=""; [ -e "$REPORT" ] && had_report=1
+{ : >> "$REPORT"; } 2>/dev/null || { echo "cannot write the report: $REPORT" >&2; exit 2; }
+[ -n "$had_report" ] || rm -f "$REPORT"
+
 if [ -n "$PROBE" ]; then
     HAVE_P5=0; HAVE_CUSTOM=0
     [ -x "$P5_BIN/ffmpeg" ] && [ -x "$P5_BIN/ffprobe" ] && HAVE_P5=1
@@ -67,17 +77,19 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 RAW_TSV="$TMP_DIR/raw.tsv"
 SAMPLES_TSV="$TMP_DIR/samples.tsv"
 SUMMARY_TSV="$TMP_DIR/summary.tsv"
+: > "$SAMPLES_TSV"   # stays empty when every file is 0 bytes
 
+# -H: <folder> itself may be a symbolic link; links inside it are still not followed.
 if [ "$STAT_MODE" = "bsd" ]; then
-    find "$DIR" \( -name '.Trashes' -o -name '.Spotlight-V100' -o -name '.fseventsd' \
+    find -H "$DIR" \( -name '.Trashes' -o -name '.Spotlight-V100' -o -name '.fseventsd' \
         -o -name '@eaDir' -o -name '#recycle' -o -name '.TemporaryItems' \) -prune \
         -o -type f ! -name '._*' ! -name '.DS_Store' -exec stat -f $'%z\t%N' {} + 2>/dev/null > "$RAW_TSV"
 else
-    find "$DIR" \( -name '.Trashes' -o -name '.Spotlight-V100' -o -name '.fseventsd' \
+    find -H "$DIR" \( -name '.Trashes' -o -name '.Spotlight-V100' -o -name '.fseventsd' \
         -o -name '@eaDir' -o -name '#recycle' -o -name '.TemporaryItems' \) -prune \
         -o -type f ! -name '._*' ! -name '.DS_Store' -exec stat -c $'%s\t%n' {} + 2>/dev/null > "$RAW_TSV"
 fi
-links=$(find "$DIR" -type l ! -name '._*' 2>/dev/null | wc -l | tr -d ' ')
+links=$(find -H "$DIR" -type l ! -name '._*' 2>/dev/null | wc -l | tr -d ' ')
 
 echo "Folder     : $DIR"
 echo "Report     : $REPORT"
@@ -166,7 +178,7 @@ grep -v '^__TOTAL__' "$SUMMARY_TSV" | sort -t $'\t' -k4,4nr > "$SORTED_TSV"
 {
     printf 'ext\tcategory\tfiles\ttotal_bytes\ttotal_human\tavg_human\tmax_human\tover_timeout\tin_fcpbundle\n'
     awk -F'\t' '{ printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", $1,$2,$3,$4,$5,$6,$7,$8,$9 }' "$SORTED_TSV"
-} > "$REPORT"
+} > "$REPORT" || { echo "cannot write the report: $REPORT" >&2; exit 1; }
 
 printf '%-10s %-16s %8s %11s %10s %10s %8s %6s\n' "EXT" "CATEGORY" "FILES" "TOTAL" "AVG" "MAX" ">TIMEOUT" "FCP"
 printf '%-10s %-16s %8s %11s %10s %10s %8s %6s\n' "----------" "----------------" "--------" "-----------" "----------" "----------" "--------" "------"
@@ -181,37 +193,63 @@ echo "--------------------------------------------------------------------------
 printf 'Total files: %s (%s)   Symbolic links skipped: %s\n' \
     "$(echo "$TOT_LINE" | cut -f2)" "$(echo "$TOT_LINE" | cut -f4)" "$links"
 
+TIMEOUT_MARK="$TMP_DIR/timed-out"   # there when the last run_30s was killed by its watchdog
+
 run_30s() {
     local out="$1"; shift
+    rm -f "$TIMEOUT_MARK"
     "$@" > "$out" 2>/dev/null < /dev/null &
     local pid=$!
-    ( sleep 30; kill -TERM "$pid" 2>/dev/null; sleep 2; kill -KILL "$pid" 2>/dev/null ) > /dev/null 2>&1 &
+    ( sleep 30; kill -0 "$pid" 2>/dev/null && : > "$TIMEOUT_MARK"
+      kill -TERM "$pid" 2>/dev/null; sleep 2; kill -KILL "$pid" 2>/dev/null ) > /dev/null 2>&1 &
     local dog=$!
     wait "$pid" 2>/dev/null; local rc=$?
     pkill -P "$dog" 2>/dev/null; kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
     return "$rc"
 }
 
+# probe_with_bin <bin-dir> <file> -> "state|codec", state being:
+#   ok          one frame decoded
+#   fail        a video stream, but no frame could be decoded
+#   no_video    ffprobe read the file and it has no video stream
+#   unreadable  ffprobe could not read the file at all (says nothing about its streams)
+#   timeout     ffprobe or ffmpeg was stopped after 30 s
 probe_with_bin() {
-    local bin_dir="$1" file="$2"
+    local bin_dir="$1" file="$2" rc demux vcodec
     local fp="$bin_dir/ffprobe" ff="$bin_dir/ffmpeg"
     local out="$TMP_DIR/p.out"
-    [ -x "$fp" ] && [ -x "$ff" ] || { echo "missing|-|-"; return; }
     run_30s "$out" "$fp" -v error -select_streams v:0 \
         -show_entries stream=codec_name:format=format_name -of default=nw=1:nk=0 "$file"
-    local demux vcodec
+    rc=$?
+    [ ! -e "$TIMEOUT_MARK" ] || { echo "timeout|-"; return; }
     demux=$(awk -F= '/^format_name=/{print $2; exit}' "$out")
     vcodec=$(awk -F= '/^codec_name=/{print $2; exit}' "$out")
     if [ -z "$vcodec" ]; then
-        echo "no_video|${demux:--}|-"
+        if [ "$rc" -eq 0 ] && [ -n "$demux" ]; then echo "no_video|-"; else echo "unreadable|-"; fi
         return
     fi
+    # Past the first second, then (short clip) from the start. Not again after a timeout.
     if run_30s /dev/null "$ff" -nostdin -hide_banner -loglevel error -ss 1 -i "$file" -frames:v 1 -f null - || \
-       run_30s /dev/null "$ff" -nostdin -hide_banner -loglevel error -i "$file" -frames:v 1 -f null -; then
-        echo "ok|${demux:--}|${vcodec}"
+       { [ ! -e "$TIMEOUT_MARK" ] && \
+         run_30s /dev/null "$ff" -nostdin -hide_banner -loglevel error -i "$file" -frames:v 1 -f null -; }; then
+        echo "ok|$vcodec"
+    elif [ -e "$TIMEOUT_MARK" ]; then
+        echo "timeout|$vcodec"
     else
-        echo "fail|${demux:--}|${vcodec}"
+        echo "fail|$vcodec"
     fi
+}
+
+# Counts one probe result into the current extension's totals (st and vc are set from "state|codec").
+tally() {
+    st="${1%%|*}"; vc="${1#*|}"
+    case "$st" in
+        no_video)   novid=$((novid + 1));;
+        timeout)    timeouts=$((timeouts + 1));;
+        unreadable) unread=$((unread + 1));;
+    esac
+    [ "$vc" = "-" ] && return
+    case ",$codecs," in *,"$vc",*) ;; *) codecs="${codecs:+$codecs,}$vc";; esac
 }
 
 if [ -n "$PROBE" ]; then
@@ -226,44 +264,47 @@ if [ -n "$PROBE" ]; then
             print $1 "\t" $2
         }' "$SORTED_TSV")
 
-    REC_BOTH=""; REC_CUSTOM_ONLY=""; WARN_NOVID=""; UNSUP=""
+    REC_BOTH=""; REC_CUSTOM_ONLY=""; WARN_NOVID=""; WARN_UNREAD=""; WARN_TIMEOUT=""; UNSUP=""
     if [ -n "$CANDS" ]; then
         while IFS=$'\t' read -r ext cat; do
             [ -z "$ext" ] && continue
-            p5_ok=0; p5_tot=0; cu_ok=0; cu_tot=0; novid=0; codecs=""
-            while IFS=$'\t' read -r s_ext s_cat s_sz s_path; do
+            p5_ok=0; p5_tot=0; cu_ok=0; cu_tot=0; novid=0; unread=0; timeouts=0; p5_timeouts=0; codecs=""
+            while IFS=$'\t' read -r s_ext _ _ s_path; do
                 [ "$s_ext" = "$ext" ] || continue
                 if [ "$HAVE_P5" -eq 1 ]; then
-                    res=$(probe_with_bin "$P5_BIN" "$s_path")
-                    st="${res%%|*}"; rest="${res#*|}"; vc="${rest#*|}"
+                    tally "$(probe_with_bin "$P5_BIN" "$s_path")"
                     p5_tot=$((p5_tot + 1))
                     [ "$st" = "ok" ] && p5_ok=$((p5_ok + 1))
-                    [ "$st" = "no_video" ] && novid=$((novid + 1))
-                    [ "$vc" != "-" ] && case ",$codecs," in *,"$vc",*) ;; *) codecs="${codecs:+$codecs,}$vc";; esac
+                    [ "$st" = "timeout" ] && p5_timeouts=$((p5_timeouts + 1))
                 fi
                 if [ "$HAVE_CUSTOM" -eq 1 ]; then
-                    res=$(probe_with_bin "$CUSTOM_BIN" "$s_path")
-                    st="${res%%|*}"; rest="${res#*|}"; vc="${rest#*|}"
+                    tally "$(probe_with_bin "$CUSTOM_BIN" "$s_path")"
                     cu_tot=$((cu_tot + 1))
                     [ "$st" = "ok" ] && cu_ok=$((cu_ok + 1))
-                    [ "$st" = "no_video" ] && novid=$((novid + 1))
-                    [ "$vc" != "-" ] && case ",$codecs," in *,"$vc",*) ;; *) codecs="${codecs:+$codecs,}$vc";; esac
                 fi
             done < "$SAMPLES_TSV"
 
             p5_str=$([ "$HAVE_P5" -eq 1 ] && echo "$p5_ok/$p5_tot" || echo "-")
             cu_str=$([ "$HAVE_CUSTOM" -eq 1 ] && echo "$cu_ok/$cu_tot" || echo "-")
+            tried=$((p5_tot + cu_tot))
             verdict="UNSUPPORTED"
-            if [ "$p5_ok" -gt 0 ]; then
+            if [ "$tried" -eq 0 ]; then
+                verdict="EMPTY (0-byte files)"
+            elif [ "$p5_ok" -gt 0 ]; then
                 verdict=$([ "$novid" -gt 0 ] && echo "ADD (skip no-video)" || echo "ADD (P5 ok)")
                 [ "$cat" != "typical" ] && REC_BOTH="$REC_BOTH .$ext"
             elif [ "$cu_ok" -gt 0 ]; then
                 verdict=$([ "$novid" -gt 0 ] && echo "ADD via custom (skip no-video)" || echo "ADD (needs custom ffmpeg)")
+                [ "$p5_timeouts" -gt 0 ] && verdict="ADD via custom (P5 timed out)"
                 [ "$cat" != "typical" ] && REC_CUSTOM_ONLY="$REC_CUSTOM_ONLY .$ext"
-            elif [ "$novid" -gt 0 ]; then
+            elif [ "$timeouts" -gt 0 ]; then
+                verdict="TIMED OUT (not judged)"
+            elif [ "$novid" -eq "$tried" ]; then
                 verdict="NO_VIDEO_STREAM"
             fi
             [ "$novid" -gt 0 ] && WARN_NOVID="$WARN_NOVID .$ext"
+            [ "$unread" -gt 0 ] && WARN_UNREAD="$WARN_UNREAD .$ext"
+            [ "$timeouts" -gt 0 ] && WARN_TIMEOUT="$WARN_TIMEOUT .$ext"
             [ "$verdict" = "UNSUPPORTED" ] && UNSUP="$UNSUP .$ext"
 
             printf '%-10s %-16s %-14s %-14s %-18s %s\n' \
@@ -276,6 +317,8 @@ if [ -n "$PROBE" ]; then
     echo "  Works with P5 ffmpeg             :${REC_BOTH:- (none beyond mov/mp4)}"
     echo "  Needs custom ffmpeg (fallback)   :${REC_CUSTOM_ONLY:- (none)}"
     [ -n "$WARN_NOVID" ] && echo "  Has audio/data-only files        :$WARN_NOVID (vid2mos should skip empty v:0)"
+    [ -n "$WARN_UNREAD" ] && echo "  Has files ffprobe cannot read    :$WARN_UNREAD (damaged, or not a format it knows)"
+    [ -n "$WARN_TIMEOUT" ] && echo "  Has files that timed out (30 s)  :$WARN_TIMEOUT (slow read; try again when storage is quiet)"
     [ -n "$UNSUP" ] && echo "  Unsupported by tested ffmpeg(s)  :$UNSUP"
 fi
 echo "Report          : $REPORT"

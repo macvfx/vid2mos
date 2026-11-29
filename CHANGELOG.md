@@ -2,6 +2,31 @@
 
 Earlier versions (1.0.0, 1.1.0) are described in the git history and the README.
 
+## Unreleased tools (2026-11-28)
+
+`vid2mos-hardened.sh` is unchanged (still 1.4.0).
+
+### Features
+- **`type-survey.sh`**: surveys every file extension under a folder and, with `--probe`, tries
+  samples with P5's ffmpeg and a custom one. See `TYPE-SURVEY-README.md`.
+
+### Fixes
+- **`type-survey.sh`: a file ffprobe could not read was called "no video".** An empty codec was
+  taken to mean no video stream, but it is also empty when ffprobe fails or times out. So an
+  unknown format or a damaged file came back `NO_VIDEO_STREAM` and was listed as audio-only. The
+  probe now tells unreadable, timed out and really no video apart; the README lists each verdict.
+  A decode that timed out is no longer tried a second time.
+- **`type-survey.sh`: a folder given as a symbolic link found 0 files**, because `find` does not
+  follow its starting point without `-H`. Links inside the folder are still not followed.
+- **`type-survey.sh` and `size-survey.sh`: an option with no value after it looped forever**
+  (`shift 2` with one argument left shifts nothing). It now exits 2.
+- **`type-survey.sh`: 0-byte files.** A type with only empty files was `UNSUPPORTED` without being
+  tried, and a folder of only empty files printed "No such file" for the samples list that was
+  never written. Both now say `EMPTY (0-byte files)`.
+- **`type-survey.sh`: a report that could not be written** still exited 0 and named the report. It
+  is now checked before the survey starts, and exits 2.
+- Tests: type-survey.sh, 16 checks, and 1 for size-survey.sh (155 in all).
+
 ## 1.4.0
 
 ### Changes
