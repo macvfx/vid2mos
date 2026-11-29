@@ -67,6 +67,7 @@ JPEG, on success; stderr empty; exit 0 or 1.
 | `batch-vid2mos.sh` | Runs the script over a folder of real media with a per-file report |
 | `vid2mos-test-runner.sh` | Runs the script over a list of files with one or more ffmpeg builds and a chosen time limit, one result row per file per build, previews kept. What P5 Preview Monitor's "Retry failed files" starts on a client |
 | `size-survey.sh` | Sizes every video file under a folder (count, min, median, mean, percentiles, max, size bands, per extension) and estimates the read time against the timeout |
+| [`type-survey.sh`](TYPE-SURVEY-README.md) | Surveys all file extensions under a folder (not just `size-survey.sh`'s fixed list) and optionally probes candidates against P5's and a custom `ffmpeg` to recommend new extensions for `vid2mos` |
 | [`inspect-movies.sh`](INSPECT-MOVIES-README.md) | Surveys a text list of movie paths, then optionally copies, decodes, previews, and hashes them; `--survey` gives a quick overview and `--skipcopy` inspects originals |
 | `vid2mos-log-summary.sh` | Summarises the daily logs: totals per host, runs per minute, unfinished runs, latest failures |
 | `prepare-client.sh` | One command to get a Mac ready: installs the script to `/Library/Scripts`, checks ffmpeg and Remote Login, runs `--selftest`. `--check` changes nothing |
