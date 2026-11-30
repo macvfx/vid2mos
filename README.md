@@ -52,6 +52,11 @@ test results are in the [full guide](VID2MOS-HARDENED-README.md).
 
 Changes are listed in the [changelog](CHANGELOG.md).
 
+## Metadata as well: mdscraper
+
+P5 can run two scripts on each file it archives. This one makes the **preview**. For the **metadata** (size, codec, frame rate, timecode, date
+and so on, as searchable index fields), see [mdscraper](https://github.com/macvfx/mdscraper), in place of the sample `exiftool.sh`.
+
 ## P5 Preview Monitor (Mac desktop app)
 
 A macOS app that watches preview generation on the P5 server and every client by reading
@@ -62,6 +67,7 @@ published here, as pre-releases; see [0.3.2](p5-preview-monitor/RELEASE-NOTES-0.
 
 ## Credit and licence
 
-Derived from the `vid2mos.sh` script in Archiware's blog post linked above. Archiware P5 is a
+The work here is under the [MIT licence](LICENSE). `vid2mos-hardened.sh` is derived from the `vid2mos.sh` script in Archiware's blog post
+linked above; what it keeps of that script is Archiware's and is not relicensed here. P5 Preview Monitor is a separate app and is not under this licence. Archiware P5 is a
 product of Archiware GmbH; this project is independent and not affiliated with or supported by
 Archiware. Provided as is, without warranty: test it on copies before relying on it.
