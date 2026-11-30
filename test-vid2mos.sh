@@ -328,6 +328,28 @@ check "VID2MOS_FOLLOW_SYMLINKS=1 previews the target"    '[ $RC -eq 0 ] && is_jp
 rm -f "$MEDIA/link.mp4" "$MEDIA/broken-link.mp4"
 
 echo
+echo "Files that cannot have a preview are named, and not tried twice (1.4.1)"
+: > "$MEDIA/empty.mov"; : > "$WORK/vid2mos.log"
+VID2MOS_BIN_DIR="$ALSOBAD" run "$MEDIA/empty.mov"
+check "an empty file fails at once, stdout and stderr empty" '[ $RC -eq 1 ] && [ -z "$OUTTXT" ] && [ -z "$ERRTXT" ] && [ $SECS -le 2 ]'
+check "the reason says it is empty"                       'grep "empty.mov" "$WORK/vid2mos.log" | grep -q "FAIL .*source is empty (0 bytes), not previewed"'
+check "ffmpeg is never started for it"                    '! grep "empty.mov" "$WORK/vid2mos.log" | grep -q "retry without\|ffmpeg failed"'
+ln -s "$MEDIA/empty.mov" "$MEDIA/empty-link.mov"; run "$MEDIA/empty-link.mov"
+check "a link to an empty file is still a link"           'grep "empty-link.mov" "$WORK/vid2mos.log" | grep -q "FAIL .*symbolic link"'
+gen "$MEDIA/whole.mov" -f lavfi -i testsrc=s=1280x720:r=25:d=20 -c:v mpeg4 -b:v 8M
+head -c 200000 "$MEDIA/whole.mov" > "$MEDIA/cut.mov"; run "$MEDIA/cut.mov"
+check "a movie with no header fails, stdout empty"        '[ $RC -eq 1 ] && [ -z "$OUTTXT" ]'
+check "...as ffmpeg invalid data (rc=183)"                'grep "cut.mov" "$WORK/vid2mos.log" | grep -q "FAIL .*ffmpeg failed (rc=183)"'
+check "...and is not tried a second time"                 '! grep "cut.mov" "$WORK/vid2mos.log" | grep -q "retry without seek"'
+LATER="$WORK/later"; mkdir -p "$LATER"; cp "$BIN_DIR/ffprobe" "$LATER/ffprobe"
+printf '#!/bin/sh\ncase "$*" in *" -ss "*) echo "Error while decoding: Invalid data found when processing input" >&2; exit 183;; esac\nexec "%s" "$@"\n' "$FFMPEG" > "$LATER/ffmpeg"; chmod +x "$LATER/ffmpeg"
+VID2MOS_BIN_DIR="$LATER" run "$MEDIA/whole.mov"
+check "bad data after the seek is still tried without it" '[ $RC -eq 0 ] && is_jpeg "$OUTTXT" && grep "whole.mov" "$WORK/vid2mos.log" | grep -q "retry without seek rc=183"'
+gen "$MEDIA/sound.mov" -f lavfi -i sine=d=12 -c:a pcm_s16le; run "$MEDIA/sound.mov"
+check "a sound-only movie says so, stdout empty"          '[ $RC -eq 1 ] && [ -z "$OUTTXT" ] && grep "sound.mov" "$WORK/vid2mos.log" | grep -q "FAIL .*no video stream (sound only), not previewed"'
+rm -f "$MEDIA/empty.mov" "$MEDIA/empty-link.mov" "$MEDIA/whole.mov" "$MEDIA/cut.mov" "$MEDIA/sound.mov"
+
+echo
 echo "Size rotation keeps every rotation (1.2.0)"
 RL="$WORK/rot.log"
 for _ in 1 2 3; do VID2MOS_LOG="$RL" VID2MOS_LOG_MAX_BYTES=100 "$SCRIPT" "$MEDIA/short3s.mp4" >/dev/null 2>&1; done

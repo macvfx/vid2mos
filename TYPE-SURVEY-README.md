@@ -87,7 +87,7 @@ Extensions are case-folded to lowercase (`MOV` and `mov` are grouped together) a
 
 2. **Watch out for audio-only `.mxf` (Avid OP-Atom) and audio-only `.mov`**
    * If `--probe` prints `ADD (skip no-video)` or `NO_VIDEO_STREAM` for `.mxf`, you likely have Avid MediaFiles OP-Atom `*A1.mxf` audio tracks alongside `*V1.mxf` video tracks.
-   * `vid2mos-hardened.sh` expects a video stream and will log `FAIL (no preview produced)` for audio-only `.mxf` files unless skipped/filtered.
+   * `vid2mos-hardened.sh` expects a video stream and logs `FAIL ... no video stream (sound only), not previewed` (from 1.4.1) for audio-only `.mxf` files unless skipped/filtered.
 
 3. **Do not point `vid2mos` at image-sequence extensions**
    * Archiware P5 invokes preview scripts **once per archived file**. Pointing `vid2mos` at `.exr`, `.dpx`, `.ari`, or high-count `.tif`/`.png`/`.jpg` render sequences will spawn `ffmpeg` thousands of times per sequence.

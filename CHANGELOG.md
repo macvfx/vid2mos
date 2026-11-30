@@ -2,9 +2,23 @@
 
 Earlier versions (1.0.0, 1.1.0) are described in the git history and the README.
 
+## 1.4.1
+
+### Fixes
+- **An empty file was tried like a movie.** Nothing checked for 0 bytes, so ffmpeg and ffprobe ran
+  on it, twice, and it failed as `ffmpeg failed (rc=183)`. It now fails at once with `source is
+  empty (0 bytes), not previewed`.
+- **A file ffmpeg could not open was tried a second time.** The pass without a seek is for short
+  clips; a file with no movie header (a cut-short render) fails the same way both times. It is
+  skipped when ffmpeg says `Error opening input`. Invalid data met later, while decoding after the
+  seek, is still tried without it.
+- **A sound-only movie or MXF was a plain ffmpeg failure.** After a failure, a file with sound and
+  no picture is now named: `no video stream (sound only), not previewed`.
+- Tests: 9 more.
+
 ## Unreleased tools (2026-11-28)
 
-`vid2mos-hardened.sh` is unchanged (still 1.4.0).
+`vid2mos-hardened.sh` was unchanged by these (1.4.0 then).
 
 ### Features
 - **`type-survey.sh`**: surveys every file extension under a folder and, with `--probe`, tries

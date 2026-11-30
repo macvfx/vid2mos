@@ -32,6 +32,8 @@ silently:
   1 hour. A 1 GB file gets 130 s, a 60 GB file 12 minutes, files from about 350 GB up the full
   hour. See [RETRY-AND-SIZE-README.md](RETRY-AND-SIZE-README.md) for the numbers behind it.
 - **Short clips and stills** retry without a seek instead of producing nothing.
+- **Files that cannot have a preview are named** (1.4.1): `source is empty (0 bytes), not previewed`,
+  `no video stream (sound only), not previewed`, and a file ffmpeg cannot open is not tried twice.
 - **A second ffmpeg for codecs P5's cannot read** (1.4.0): Archiware's bundled ffmpeg 7.1 is built
   without some decoders, PNG among them, so PNG-codec movies (common from After Effects) always
   failed with `ffmpeg failed (rc=234)`. When ffmpeg says it has no decoder for the file, the run is

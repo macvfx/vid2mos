@@ -35,6 +35,8 @@
 #     P5's bundled ffmpeg 7.1 is built without) is tried once more with a second ffmpeg, by default
 #     /usr/local/bin/ffmpeg + ffprobe when both are there. The log names the codec and which
 #     ffmpeg made the preview. Only "no decoder" triggers it: any other failure stays a failure.
+#   * Files that cannot have a preview are named, not retried (1.4.1): an empty file fails at once,
+#     a file ffmpeg cannot open is not tried a second time, and a sound-only movie or MXF says so.
 #   * --version and --selftest [source-path] for pre-flight checks (see below).
 #   * --test (or VID2MOS_MODE=test) for test runs that stay out of P5's log (see below).
 #
@@ -76,7 +78,7 @@
 #                          no decoder for the file (default /usr/local/bin; set it empty to turn
 #                          the fallback off)
 
-VERSION="1.4.0"
+VERSION="1.4.1"
 MODE=""
 VERBOSE=""
 TEST_MODE=""
@@ -289,6 +291,8 @@ if [ -L "$input_file" ] && [ "${VID2MOS_FOLLOW_SYMLINKS:-}" != 1 ]; then
     fail "source is a symbolic link, not previewed"
 fi
 [ -f "$input_file" ]     || fail "input file not found or not readable"
+# An empty file has no picture however often it is tried (1.4.1). Said before ffmpeg is started.
+[ -s "$input_file" ]     || fail "source is empty (0 bytes), not previewed"
 [ -x "$FFMPEG" ]         || fail "ffmpeg not executable at $FFMPEG"
 [ -x "$FFPROBE" ]        || fail "ffprobe not executable at $FFPROBE"
 [ -d "$TMP" ] && [ -w "$TMP" ] || fail "output folder $TMP not writable"
@@ -318,6 +322,13 @@ probe() {   # probe <entries>  -> first value on one line, or empty
     # ffprobe runs directly under the watchdog (no wrapper shell), so a timeout kills ffprobe itself.
     run_limited "$PROBE_TIMEOUT" "$FFPROBE" -v error -select_streams v:0 \
         -show_entries "$1" -of default=noprint_wrappers=1:nokey=1 "$input_file" \
+        > "$probe_file" 2> /dev/null
+    head -n 1 "$probe_file" 2>/dev/null | tr -d '"[:space:]'
+}
+
+probe_audio() {   # "audio" when the file has a sound track, else empty
+    run_limited "$PROBE_TIMEOUT" "$FFPROBE" -v error -select_streams a:0 \
+        -show_entries stream=codec_type -of default=noprint_wrappers=1:nokey=1 "$input_file" \
         > "$probe_file" 2> /dev/null
     head -n 1 "$probe_file" 2>/dev/null | tr -d '"[:space:]'
 }
@@ -364,9 +375,13 @@ make_mosaic() {   # make_mosaic [seek-seconds]   (no argument = no -ss at all)
     return $?
 }
 
+# ffmpeg could not open the file at all (no movie header, not a movie): the seek is not to blame.
+# Invalid data met later, while decoding, also gives rc=183 and is still tried without the seek.
+cannot_open() { grep -q "Error opening input" "$ffmpeg_log" 2>/dev/null; }
+
 try_mosaic() {   # the seek pass, then (unless it timed out) one pass without the seek; sets rc
     make_mosaic "$position"; rc=$?
-    if [ ! -s "$output_file" ] && [ ! -e "$TIMEOUT_MARK" ]; then
+    if [ ! -s "$output_file" ] && [ ! -e "$TIMEOUT_MARK" ] && ! cannot_open; then
         # Short clip (shorter than the seek point), a still image, or the seek found nothing:
         # retry with no seek at all (note: "-ss 0" makes ffmpeg 7.x emit nothing for a JPEG).
         # Not after a timeout: a second pass over the whole file would only take longer.
@@ -404,6 +419,15 @@ if [ -n "$no_decoder" ]; then
         fail "ffmpeg has no decoder for $no_decoder (rc=$rc), fallback off see $ffmpeg_log"
     else
         fail "ffmpeg has no decoder for $no_decoder (rc=$rc), no fallback ffmpeg in $FALLBACK_BIN see $ffmpeg_log"
+    fi
+fi
+
+# A readable file with sound and no picture (OP-Atom MXF tracks, sound saved as a movie). Asked only
+# after a failure, so a normal run costs nothing more.
+if [ ! -s "$output_file" ] && [ ! -e "$TIMEOUT_MARK" ] && ! cannot_open; then
+    if [ -z "$(probe stream=codec_type)" ] && [ -n "$(probe_audio)" ]; then
+        rm -f "$ffmpeg_log"
+        fail "no video stream (sound only), not previewed"
     fi
 fi
 
