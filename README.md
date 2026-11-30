@@ -57,8 +57,8 @@ Changes are listed in the [changelog](CHANGELOG.md).
 A macOS app that watches preview generation on the P5 server and every client by reading
 `vid2mos-hardened.sh`'s logs, and repairs failed previews: it finds each file in P5, restores it if the source is
 gone, makes the preview again on a client and attaches it to the archive entry. Its releases are
-published here, as pre-releases; see [0.3.1](p5-preview-monitor/RELEASE-NOTES-0.3.1.md) (latest) and
-[0.3.0](p5-preview-monitor/RELEASE-NOTES-0.3.0.md).
+published here, as pre-releases; see [0.3.2](p5-preview-monitor/RELEASE-NOTES-0.3.2.md) (latest),
+[0.3.1](p5-preview-monitor/RELEASE-NOTES-0.3.1.md) and [0.3.0](p5-preview-monitor/RELEASE-NOTES-0.3.0.md).
 
 ## Credit and licence
 
