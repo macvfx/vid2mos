@@ -28,9 +28,10 @@ silently:
   only when the watchdog really fired.
 - **Watchdogs** on ffprobe (30 s) and ffmpeg, and every tool reads stdin from `/dev/null`,
   so an offline or slow source cannot hang the run or hold P5's pipes open.
-- **A limit that fits the file** (1.3.0): ffmpeg gets 120 s plus 1 s per 100 MB of file, at most
-  1 hour. A 1 GB file gets 130 s, a 60 GB file 12 minutes, files from about 350 GB up the full
-  hour. See [RETRY-AND-SIZE-README.md](RETRY-AND-SIZE-README.md) for the numbers behind it.
+- **A limit that fits the file** (1.3.0, doubled in 1.4.3): ffmpeg gets 120 s plus 1 s per 50 MB
+  of file, at most 2 hours. A 1 GB file gets 140 s, a 60 GB file 22 minutes, a 218 GB file 75
+  minutes, files from about 354 GB up the full 2 hours. `VID2MOS_TIMEOUT=none` (or `0`) runs
+  ffmpeg with no limit, for a run by hand. See [RETRY-AND-SIZE-README.md](RETRY-AND-SIZE-README.md) for the numbers behind it.
 - **Short clips and stills** retry without a seek instead of producing nothing.
 - **Files that cannot have a preview are named** (1.4.1): `source is empty (0 bytes), not previewed`,
   `no video stream (sound only), not previewed`, and a file ffmpeg cannot open is not tried twice.
@@ -74,8 +75,9 @@ install), or from `$AWPST_SRV_HOME/bin` when P5 sets it. For any other install, 
 Optional environment variables: `VID2MOS_BIN_DIR`, `VID2MOS_FFMPEG`, `VID2MOS_FFPROBE`,
 `VID2MOS_TMP` (output folder, default `/tmp`), `VID2MOS_LOG_DIR`, `VID2MOS_KEEP_DAYS`, `VID2MOS_LOG_MAX_BYTES` (rotate at, default 20 MB),
 `VID2MOS_LOG` (one fixed file), `VID2MOS_TIMEOUT` (one fixed ffmpeg limit, replacing the scaled
-one), `VID2MOS_TIMEOUT_BASE` / `VID2MOS_TIMEOUT_RATE` / `VID2MOS_TIMEOUT_MAX` (the scaled limit:
-120 s, 100 MB per second, 3600 s), `VID2MOS_PROBE_TIMEOUT`, `VID2MOS_SHARED_DIR`,
+one; `none` or `0` = no limit, 1.4.3), `VID2MOS_TIMEOUT_BASE` / `VID2MOS_TIMEOUT_RATE` /
+`VID2MOS_TIMEOUT_MAX` (the scaled limit: 120 s, 50 MB per second, 7200 s; 100 MB and 3600 s
+before 1.4.3), `VID2MOS_PROBE_TIMEOUT`, `VID2MOS_SHARED_DIR`,
 `VID2MOS_FALLBACK_BIN_DIR` (1.4.0: second ffmpeg folder, default `/usr/local/bin`, empty = off),
 `VID2MOS_FORCE_DECODERS` (1.4.2: extra `tag=decoder` pairs for tracks ffmpeg reports as `none`),
 `VID2MOS_MODE` (`test`, as `--test`), `VID2MOS_FOLLOW_SYMLINKS` (`1` = preview what a symbolic

@@ -16,9 +16,11 @@
 #     so nothing can sit waiting on an inherited pipe.
 #   * ffprobe and ffmpeg each run under a watchdog, so an offline or very slow source cannot
 #     hang the run. The watchdog never keeps stdout open. ffprobe gets VID2MOS_PROBE_TIMEOUT
-#     (default 30 s). ffmpeg's limit grows with the file (1.3.0): 120 s plus 1 s per 100 MB,
-#     at most 1 hour, because the mosaic decodes the whole file and a 60 GB ProRes clip
-#     needs 3-5 minutes. VID2MOS_TIMEOUT sets one fixed limit instead, as before 1.3.0.
+#     (default 30 s). ffmpeg's limit grows with the file (1.3.0): 120 s plus 1 s per 50 MB,
+#     at most 2 hours (1.4.3; was 1 s per 100 MB, at most 1 hour), because the mosaic decodes
+#     the whole file: a 218 GB file took 9 minutes alone on a client and passed 38 minutes
+#     inside a busy P5 batch. VID2MOS_TIMEOUT sets one fixed limit instead, as before 1.3.0;
+#     VID2MOS_TIMEOUT=none (or 0) runs ffmpeg with no limit at all (1.4.3).
 #   * A run that timed out is not tried a second time without the seek (1.3.0): that only
 #     doubled the time spent on a file too big for the limit.
 #   * Frame count "N/A", empty or 0 no longer breaks the arithmetic: the script falls
@@ -75,16 +77,17 @@
 #   VID2MOS_SHARED_DIR     also copy every log line to $VID2MOS_SHARED_DIR/vid2mos-<host>-YYYY-MM-DD.log
 #   VID2MOS_FORCE_DECODERS more "tag=decoder" pairs, space-separated, for video tracks ffmpeg
 #                          reports as codec "none" (built in: xfia=h264)
-#   VID2MOS_TIMEOUT        one fixed ffmpeg limit in seconds, whatever the file size
+#   VID2MOS_TIMEOUT        one fixed ffmpeg limit in seconds, whatever the file size;
+#                          none or 0 = no limit (1.4.3; 0 used to time out at once)
 #   VID2MOS_TIMEOUT_BASE   scaled limit: seconds for any file (default 120)
-#   VID2MOS_TIMEOUT_RATE   scaled limit: MB of file per extra second (default 100)
-#   VID2MOS_TIMEOUT_MAX    scaled limit: ceiling in seconds (default 3600)
+#   VID2MOS_TIMEOUT_RATE   scaled limit: MB of file per extra second (default 50)
+#   VID2MOS_TIMEOUT_MAX    scaled limit: ceiling in seconds (default 7200)
 #   VID2MOS_PROBE_TIMEOUT  ffprobe limit, seconds
 #   VID2MOS_FALLBACK_BIN_DIR  folder of the second ffmpeg + ffprobe, used only when the first has
 #                          no decoder for the file (default /usr/local/bin; set it empty to turn
 #                          the fallback off)
 
-VERSION="1.4.2"
+VERSION="1.4.3"
 MODE=""
 VERBOSE=""
 TEST_MODE=""
@@ -140,13 +143,18 @@ MODE_TAG=""
 [ -n "$TEST_MODE" ] && MODE_TAG="mode=test "
 # ffmpeg limit: fixed when VID2MOS_TIMEOUT is set, else scaled to the file size once it is known.
 TIMEOUT_BASE="${VID2MOS_TIMEOUT_BASE:-120}"
-TIMEOUT_RATE="${VID2MOS_TIMEOUT_RATE:-100}"
-TIMEOUT_MAX="${VID2MOS_TIMEOUT_MAX:-3600}"
+TIMEOUT_RATE="${VID2MOS_TIMEOUT_RATE:-50}"
+TIMEOUT_MAX="${VID2MOS_TIMEOUT_MAX:-7200}"
 case "$TIMEOUT_BASE" in ''|*[!0-9]*) TIMEOUT_BASE=120;; esac
-case "$TIMEOUT_RATE" in ''|*[!0-9]*|0) TIMEOUT_RATE=100;; esac
-case "$TIMEOUT_MAX"  in ''|*[!0-9]*|0) TIMEOUT_MAX=3600;; esac
+case "$TIMEOUT_RATE" in ''|*[!0-9]*|0) TIMEOUT_RATE=50;; esac
+case "$TIMEOUT_MAX"  in ''|*[!0-9]*|0) TIMEOUT_MAX=7200;; esac
 FFMPEG_TIMEOUT="$VID2MOS_TIMEOUT"
-case "$FFMPEG_TIMEOUT" in *[!0-9]*) FFMPEG_TIMEOUT=120;; esac   # unset stays empty: scaled
+case "$FFMPEG_TIMEOUT" in
+    none|NONE|None) FFMPEG_TIMEOUT=none;;               # no limit (1.4.3)
+    *[!0-9]*) FFMPEG_TIMEOUT=120;;
+    '') ;;                                              # unset stays empty: scaled
+    *) [ "$FFMPEG_TIMEOUT" -ge 1 ] 2>/dev/null || FFMPEG_TIMEOUT=none;;   # 0: no limit, not "at once"
+esac
 PROBE_TIMEOUT="${VID2MOS_PROBE_TIMEOUT:-30}"
 # Second ffmpeg, for codecs the first was built without. "-" not ":-": set but empty = off.
 FALLBACK_BIN="${VID2MOS_FALLBACK_BIN_DIR-/usr/local/bin}"
@@ -217,7 +225,8 @@ if [ "$MODE" = "selftest" ]; then
     echo "script=$0"
     echo "mode=$([ -n "$TEST_MODE" ] && echo test || echo normal)"
     echo "bin_dir=$AW_BIN"
-    if [ -n "$FFMPEG_TIMEOUT" ]; then echo "ffmpeg_timeout=fixed ${FFMPEG_TIMEOUT}s"
+    if [ "$FFMPEG_TIMEOUT" = none ]; then echo "ffmpeg_timeout=none"
+    elif [ -n "$FFMPEG_TIMEOUT" ]; then echo "ffmpeg_timeout=fixed ${FFMPEG_TIMEOUT}s"
     else echo "ffmpeg_timeout=scaled ${TIMEOUT_BASE}s + 1s per ${TIMEOUT_RATE} MB, max ${TIMEOUT_MAX}s"; fi
     echo "ffmpeg_path=$FFMPEG"
     echo "ffprobe_path=$FFPROBE"
@@ -271,8 +280,15 @@ log "START input=\"$input_file\" script=$0 bin=$AW_BIN ffmpeg=\"$FFMPEG\" ffprob
 # run_limited <seconds> <command...>   stdin from /dev/null; kills the command on timeout.
 # The watchdog's output is sent to /dev/null so it never holds P5's pipes open.
 # When the command has already finished, the watchdog exits without touching the marker.
+# A limit of "none" runs the command with no watchdog (VID2MOS_TIMEOUT=none, 1.4.3).
 run_limited() {
     local limit=$1; shift
+    if [ "$limit" = none ]; then
+        "$@" < /dev/null &
+        local np=$!
+        wait "$np" 2>/dev/null
+        return $?
+    fi
     "$@" < /dev/null &
     local pid=$!
     ( sleep "$limit"; kill -0 "$pid" 2>/dev/null || exit 0; : > "$TIMEOUT_MARK"; kill -TERM "$pid" 2>/dev/null; sleep 2; kill -KILL "$pid" 2>/dev/null ) \
@@ -310,7 +326,9 @@ file_size() {   # bytes, or empty. GNU stat takes -c, BSD (macOS) stat takes -f.
 size_bytes=$(file_size "$input_file")
 case "$size_bytes" in ''|*[!0-9]*) size_bytes=0;; esac
 size_text=$(awk -v b="$size_bytes" 'BEGIN { printf "%.1f GB", b / 1e9 }')
-if [ -n "$FFMPEG_TIMEOUT" ]; then
+if [ "$FFMPEG_TIMEOUT" = none ]; then
+    limit_text="no limit"
+elif [ -n "$FFMPEG_TIMEOUT" ]; then
     limit_text="fixed limit"
 else
     FFMPEG_TIMEOUT=$(( TIMEOUT_BASE + size_bytes / (TIMEOUT_RATE * 1000000) ))
@@ -490,6 +508,6 @@ fi
 
 # Success: the log of a clean run is not needed.
 rm -f "$ffmpeg_log"
-log "OK ($(( SECONDS - START ))s) frames=$total_frames via=$method interval=$interval limit=${FFMPEG_TIMEOUT}s${fallback_note} input=\"$input_file\" output=\"$output_file\""
+log "OK ($(( SECONDS - START ))s) frames=$total_frames via=$method interval=$interval limit=${FFMPEG_TIMEOUT}$([ "$FFMPEG_TIMEOUT" = none ] || echo s)${fallback_note} input=\"$input_file\" output=\"$output_file\""
 printf '%s\n' "$output_file"
 exit 0

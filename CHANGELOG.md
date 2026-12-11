@@ -2,6 +2,22 @@
 
 Earlier versions (1.0.0, 1.1.0) are described in the git history and the README.
 
+## 1.4.3
+
+### Fixes
+- **A 218 GB file timed out inside a P5 batch** after 2302 s, the 1.3.0 limit for its size (120 s
+  plus 1 s per 100 MB). Run alone on a client the same file took 548 s; in the batch it shared the
+  client and the storage with other files and passed 38 minutes. P5 cannot pass settings to the
+  script, so the built-in limit is the only one its runs get. It is doubled: 120 s plus 1 s per
+  50 MB, at most 7200 s (was 3600 s). Small files barely change (1 GB: 140 s, was 130 s), so a hung
+  ffmpeg on an ordinary file is still caught in minutes; that file now gets 4480 s.
+- **`VID2MOS_TIMEOUT=0` timed out at once** ("TIMED OUT after 0s"). `0` and `none` now mean no
+  limit: ffmpeg runs without the watchdog, the OK line says `limit=none`, and `--selftest` prints
+  `ffmpeg_timeout=none`. For runs by hand; P5's own runs keep the size-based limit.
+
+Tests: 179 checks pass with P5's ffmpeg 7.1 and with `/usr/local/bin` (new: the default rate,
+`none` and `0` with a slow ffmpeg, the selftest line).
+
 ## 1.4.2
 
 ### Fixes

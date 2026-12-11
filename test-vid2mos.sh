@@ -178,11 +178,25 @@ VID2MOS_BIN_DIR="$FAKE" VID2MOS_TIMEOUT_BASE=1 VID2MOS_TIMEOUT_RATE=1 VID2MOS_TI
 check "the ceiling caps the scaled limit"                 'grep "sparse-300mb" "$WORK/vid2mos.log" | grep -q "TIMED OUT after 2s"'
 VID2MOS_BIN_DIR="$FAKE" VID2MOS_TIMEOUT=2 VID2MOS_TIMEOUT_BASE=50 "$SCRIPT" "$SPARSE" >/dev/null 2>&1
 check "VID2MOS_TIMEOUT still sets one fixed limit"        'grep "sparse-300mb" "$WORK/vid2mos.log" | grep -q "TIMED OUT after 2s and was killed (fixed limit"'
+start=$SECONDS
+VID2MOS_BIN_DIR="$FAKE" VID2MOS_TIMEOUT_BASE=1 "$SCRIPT" "$SPARSE" >/dev/null 2>&1
+SECS=$((SECONDS-start))
+check "default rate (1.4.3): 300 MB on a 1 s base gets 7 s" 'grep "sparse-300mb" "$WORK/vid2mos.log" | tail -n 1 | grep -q "TIMED OUT after 7s and was killed (limit for 0.3 GB"'
 rm -f "$SPARSE"
+echo "13b2. VID2MOS_TIMEOUT=none or 0 means no limit (1.4.3)"
+printf '#!/bin/sh\nsleep 4\nexec "%s" "$@"\n' "$FFMPEG" > "$FAKE/ffmpeg"; chmod +x "$FAKE/ffmpeg"
+for v in none 0; do
+    OUTTXT=$(VID2MOS_BIN_DIR="$FAKE" VID2MOS_TIMEOUT=$v "$SCRIPT" "$MEDIA/normal.mp4" 2>/dev/null); RC=$?
+    check "VID2MOS_TIMEOUT=$v: a slow ffmpeg still makes the preview" '[ $RC -eq 0 ] && [ -s "$OUTTXT" ]'
+    check "VID2MOS_TIMEOUT=$v: logged as limit=none"                   'grep "normal.mp4" "$WORK/vid2mos.log" | grep " OK " | tail -n 1 | grep -q "limit=none input="'
+done
+st=$(VID2MOS_TIMEOUT=0 "$SCRIPT" --selftest 2>/dev/null)
+check "selftest reports no limit"                         'printf "%s" "$st" | grep -q "^ffmpeg_timeout=none$"'
+cp "$BIN_DIR/ffmpeg" "$FAKE/ffmpeg" 2>/dev/null || cp "$FFMPEG" "$FAKE/ffmpeg"
 "$SCRIPT" "$MEDIA/normal.mp4" >/dev/null 2>&1
 check "a small file keeps the 120 s base, logged on OK"   'grep "normal.mp4" "$WORK/vid2mos.log" | grep " OK " | tail -n 1 | grep -q "limit=120s input="'
 st=$("$SCRIPT" --selftest 2>/dev/null)
-check "selftest reports the scaled limit"                 'printf "%s" "$st" | grep -q "^ffmpeg_timeout=scaled 120s + 1s per 100 MB, max 3600s$"'
+check "selftest reports the scaled limit"                 'printf "%s" "$st" | grep -q "^ffmpeg_timeout=scaled 120s + 1s per 50 MB, max 7200s$"'
 
 echo "13c. Fallback ffmpeg when the first has no decoder (1.4.0)"
 NODEC="$WORK/nodecoder"; ALSOBAD="$WORK/alsobad"; mkdir -p "$NODEC" "$ALSOBAD"

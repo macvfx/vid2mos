@@ -15,7 +15,11 @@ Measured on a P5 server over 10GbE, one file at a time, with Archiware's ffmpeg:
 files of 46-63 GB (50-67 minutes each) that had all timed out at 120 s made their previews in
 176-303 s, 175-333 MB/s. So 1.3.0 scales the limit with the file: 120 s plus 1 s per 100 MB
 (half the slowest rate measured, for a real job where several clients read the share at once),
-capped at 1 hour so a stuck read still ends, and a timeout is no longer tried again. P5 passes
+capped at 1 hour so a stuck read still ends, and a timeout is no longer tried again.
+
+1.4.3 doubles it to 1 s per 50 MB, capped at 2 hours: a 218 GB file made its preview in 548 s run
+alone on a client, but timed out at its 2302 s limit inside a P5 batch, where it shared the client
+and the storage with other files. Half the alone-rate was not enough headroom for that. P5 passes
 the script no environment, so to change these numbers for P5 runs edit the defaults near
 `TIMEOUT_BASE` at the top of the script. `--selftest` prints the limit in use.
 
