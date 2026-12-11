@@ -15,8 +15,13 @@ Earlier versions (1.0.0, 1.1.0) are described in the git history and the README.
   limit: ffmpeg runs without the watchdog, the OK line says `limit=none`, and `--selftest` prints
   `ffmpeg_timeout=none`. For runs by hand; P5's own runs keep the size-based limit.
 
-Tests: 179 checks pass with P5's ffmpeg 7.1 and with `/usr/local/bin` (new: the default rate,
-`none` and `0` with a slow ffmpeg, the selftest line).
+- **Retry runner: a decoded tag read "unknown".** `vid2mos-test-runner.sh` wrote `unknown (xfia)` in
+  the codec column even for files the script then decoded. A tag the script maps to a decoder
+  (built in `xfia=h264`, plus `VID2MOS_FORCE_DECODERS`, same order) now reads `h264 (xfia)`; a tag
+  nothing maps keeps `unknown (zzzz)`, which is the warning worth reading.
+
+Tests: 181 checks pass with P5's ffmpeg 7.1 (new: the default rate, `none` and `0` with a slow
+ffmpeg, the selftest line, the runner's codec column for a mapped and an unmapped tag).
 
 ## 1.4.2
 

@@ -111,7 +111,9 @@ trap on_term TERM INT HUP
 clean() { printf '%s' "$1" | tr '\t\n\r' '   '; }
 
 # probe_file <ffprobe> <file> -> codec<TAB>width<TAB>height<TAB>duration (30 s limit). A codec
-# ffprobe does not know is given with its track tag, "unknown (xfia)", so the tag is not lost.
+# ffprobe does not know is given with its track tag, so the tag is not lost: "h264 (xfia)" when
+# vid2mos 1.4.2+ decodes that tag as another codec (built in xfia=h264, plus
+# VID2MOS_FORCE_DECODERS, the same pairs in the same order as the script), else "unknown (zzzz)".
 probe_file() {
     local out="$WORK/.probe.$$"
     "$1" -v error -select_streams v:0 -show_entries stream=codec_name,codec_tag_string,width,height:format=duration \
@@ -119,9 +121,12 @@ probe_file() {
     local pid=$!
     ( sleep 30; kill -TERM "$pid" 2>/dev/null ) > /dev/null 2>&1 & local dog=$!
     wait "$pid" 2>/dev/null; kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
-    awk -F= '{v[$1]=$2} END { c = v["codec_name"]
-        if ((c == "" || c == "unknown" || c == "none") && v["codec_tag_string"] != "" && v["codec_tag_string"] !~ /^\[/)
-            c = (c == "" ? "unknown" : c) " (" v["codec_tag_string"] ")"
+    awk -F= -v map="xfia=h264 ${VID2MOS_FORCE_DECODERS:-}" '{v[$1]=$2} END { c = v["codec_name"]; t = v["codec_tag_string"]
+        if ((c == "" || c == "unknown" || c == "none") && t != "" && t !~ /^\[/) {
+            d = (c == "" ? "unknown" : c); n = split(map, m, " ")
+            for (i = 1; i <= n; i++) { k = m[i]; sub(/=.*/, "", k); if (k == t) { e = m[i]; sub(/^[^=]*=/, "", e); gsub(/[^A-Za-z0-9_]/, "", e); if (e != "") d = e; break } }
+            c = d " (" t ")"
+        }
         printf "%s\t%s\t%s\t%s", c, v["width"], v["height"], v["duration"]}' "$out"
     rm -f "$out"
 }

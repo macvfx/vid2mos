@@ -486,6 +486,12 @@ if [ -x "$RUNNER" ]; then
     check "stopping marks the run and kills its ffmpeg"  'grep -q "^stopped" "$RD/c/state" && ! pgrep -f "$RD/slow" > /dev/null'
     "$RUNNER" --run-dir "$RD/d" --list "$RD/list" --script "$SCRIPT" --toolchain "Bad=relative/ffmpeg:/x" > /dev/null 2>&1; rrc=$?
     check "a relative toolchain path is refused"         '[ $rrc -eq 2 ] && grep -q "^error" "$RD/d/state"'
+    retag "$MEDIA/tag-jpeg.mov" jpeg zzzz > "$RD/media/tagged.mov"
+    printf '%s\n' "$RD/media/tagged.mov" > "$RD/list2"
+    "$RUNNER" --run-dir "$RD/e" --list "$RD/list2" --script "$SCRIPT" > /dev/null 2>&1
+    check "an unmapped tag reads unknown (zzzz)"         'awk -F"\t" "NR>1 {print \$10}" "$RD/e/results.tsv" | grep -qx "unknown (zzzz)"'
+    VID2MOS_FORCE_DECODERS="zzzz=mjpeg" "$RUNNER" --run-dir "$RD/f" --list "$RD/list2" --script "$SCRIPT" > /dev/null 2>&1
+    check "a mapped tag reads mjpeg (zzzz) and decodes"  'awk -F"\t" "NR>1 {print \$10, \$3}" "$RD/f/results.tsv" | grep -qx "mjpeg (zzzz) ok"'
 fi
 
 echo
