@@ -110,15 +110,19 @@ trap on_term TERM INT HUP
 
 clean() { printf '%s' "$1" | tr '\t\n\r' '   '; }
 
-# probe_file <ffprobe> <file> -> codec<TAB>width<TAB>height<TAB>duration (30 s limit)
+# probe_file <ffprobe> <file> -> codec<TAB>width<TAB>height<TAB>duration (30 s limit). A codec
+# ffprobe does not know is given with its track tag, "unknown (xfia)", so the tag is not lost.
 probe_file() {
     local out="$WORK/.probe.$$"
-    "$1" -v error -select_streams v:0 -show_entries stream=codec_name,width,height:format=duration \
+    "$1" -v error -select_streams v:0 -show_entries stream=codec_name,codec_tag_string,width,height:format=duration \
         -of default=noprint_wrappers=1 "$2" > "$out" 2>/dev/null < /dev/null &
     local pid=$!
     ( sleep 30; kill -TERM "$pid" 2>/dev/null ) > /dev/null 2>&1 & local dog=$!
     wait "$pid" 2>/dev/null; kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
-    awk -F= '{v[$1]=$2} END {printf "%s\t%s\t%s\t%s", v["codec_name"], v["width"], v["height"], v["duration"]}' "$out"
+    awk -F= '{v[$1]=$2} END { c = v["codec_name"]
+        if ((c == "" || c == "unknown" || c == "none") && v["codec_tag_string"] != "" && v["codec_tag_string"] !~ /^\[/)
+            c = (c == "" ? "unknown" : c) " (" v["codec_tag_string"] ")"
+        printf "%s\t%s\t%s\t%s", c, v["width"], v["height"], v["duration"]}' "$out"
     rm -f "$out"
 }
 

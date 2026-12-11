@@ -2,6 +2,31 @@
 
 Earlier versions (1.0.0, 1.1.0) are described in the git history and the README.
 
+## 1.4.2
+
+### Fixes
+- **Canon XF-AVC Intra in MOV got no preview.** The video track of these files (H.264 4:2:2 10-bit
+  from a C300 Mark II, rewrapped in MOV) is tagged `xfia`, a tag no ffmpeg build so far knows, so
+  ffmpeg reported `no decoder found for: none` with P5's 7.1 and with 9.0.2 alike. The video itself
+  is plain H.264. When ffmpeg reports codec `none`, the script now reads the track's tag, and for a
+  tag it knows to be another format's (built in: `xfia` = h264) runs the same ffmpeg once more with
+  that decoder named. The log says `track tag xfia not recognised by …: decoding it as h264`, and the
+  `OK` line ends `decoder=h264 tag=xfia`. `VID2MOS_FORCE_DECODERS="tag=decoder …"` adds pairs.
+- **An unknown tag was reported as "none".** Failures now read `no decoder for none (video track tag
+  zzzz not recognised)`, so the format can be looked up.
+- **"no fallback ffmpeg in /usr/local/bin" when it was there.** The message also fired when the
+  ffmpeg that failed already was `/usr/local/bin/ffmpeg` (a retry run with that ffmpeg chosen). It now
+  says `…, which is already the fallback`, or `the fallback folder is P5's own`, and when the folder
+  really lacks a usable pair it names the user who could not run it.
+
+### Retry runner
+- A codec ffprobe does not know is recorded with its tag: `unknown (xfia)` instead of `unknown`.
+
+### Tests
+- 13d: a real MOV retagged to an unknown tag (Motion JPEG, so any ffmpeg can make it), the forced
+  decoder from the environment, a wrong decoder, decoder-name filtering; and `xfia` itself when the
+  ffmpeg under test can encode H.264 (`--bin-dir /usr/local/bin`). 174 checks.
+
 ## 1.4.1
 
 ### Fixes

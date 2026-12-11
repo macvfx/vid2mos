@@ -34,6 +34,10 @@ silently:
 - **Short clips and stills** retry without a seek instead of producing nothing.
 - **Files that cannot have a preview are named** (1.4.1): `source is empty (0 bytes), not previewed`,
   `no video stream (sound only), not previewed`, and a file ffmpeg cannot open is not tried twice.
+- **Video tags ffmpeg does not know** (1.4.2): Canon XF-AVC Intra rewrapped in MOV tags its H.264
+  track `xfia`, which ffmpeg reports as codec `none`. The script reads the tag and decodes such a
+  track as H.264; `VID2MOS_FORCE_DECODERS="tag=decoder"` adds other pairs. An unknown tag is named in
+  the failure instead of `none`.
 - **A second ffmpeg for codecs P5's cannot read** (1.4.0): Archiware's bundled ffmpeg 7.1 is built
   without some decoders, PNG among them, so PNG-codec movies (common from After Effects) always
   failed with `ffmpeg failed (rc=234)`. When ffmpeg says it has no decoder for the file, the run is
@@ -73,6 +77,7 @@ Optional environment variables: `VID2MOS_BIN_DIR`, `VID2MOS_FFMPEG`, `VID2MOS_FF
 one), `VID2MOS_TIMEOUT_BASE` / `VID2MOS_TIMEOUT_RATE` / `VID2MOS_TIMEOUT_MAX` (the scaled limit:
 120 s, 100 MB per second, 3600 s), `VID2MOS_PROBE_TIMEOUT`, `VID2MOS_SHARED_DIR`,
 `VID2MOS_FALLBACK_BIN_DIR` (1.4.0: second ffmpeg folder, default `/usr/local/bin`, empty = off),
+`VID2MOS_FORCE_DECODERS` (1.4.2: extra `tag=decoder` pairs for tracks ffmpeg reports as `none`),
 `VID2MOS_MODE` (`test`, as `--test`), `VID2MOS_FOLLOW_SYMLINKS` (`1` = preview what a symbolic
 link points to; by default, since 1.2.1, a link is logged as "source is a symbolic link, not previewed").
 

@@ -207,7 +207,12 @@ VID2MOS_BIN_DIR="$NODEC" run "$MEDIA/fb-off.mp4"
 check "fallback off: exit 1, no stdout, reason names the codec" '[ $RC -eq 1 ] && [ -z "$OUTTXT" ] && grep "fb-off.mp4" "$WORK/vid2mos.log" | grep -q "FAIL .*ffmpeg has no decoder for png (rc=234), fallback off"'
 cp "$MEDIA/normal.mp4" "$MEDIA/fb-none.mp4"
 VID2MOS_BIN_DIR="$NODEC" VID2MOS_FALLBACK_BIN_DIR="$WORK/no-such-folder" run "$MEDIA/fb-none.mp4"
-check "no fallback installed: the reason says where it looked" '[ $RC -eq 1 ] && grep "fb-none.mp4" "$WORK/vid2mos.log" | grep -q "no fallback ffmpeg in $WORK/no-such-folder"'
+check "no fallback installed: the reason says where it looked" '[ $RC -eq 1 ] && grep "fb-none.mp4" "$WORK/vid2mos.log" | grep -q "no usable ffmpeg and ffprobe in $WORK/no-such-folder for "'
+cp "$MEDIA/normal.mp4" "$MEDIA/fb-same.mp4"
+VID2MOS_BIN_DIR="$NODEC" VID2MOS_FALLBACK_BIN_DIR="$NODEC" run "$MEDIA/fb-same.mp4"
+check "first ffmpeg is the fallback folder: said so (1.4.2)"    '[ $RC -eq 1 ] && grep "fb-same.mp4" "$WORK/vid2mos.log" | grep -q "the fallback folder is P5'"'"'s own"'
+VID2MOS_BIN_DIR="$BIN_DIR" VID2MOS_FFMPEG="$NODEC/ffmpeg" VID2MOS_FFPROBE="$BIN_DIR/ffprobe" VID2MOS_FALLBACK_BIN_DIR="$NODEC" run "$MEDIA/fb-same.mp4"
+check "chosen ffmpeg is already the fallback: said so (1.4.2)"  '[ $RC -eq 1 ] && grep "fb-same.mp4" "$WORK/vid2mos.log" | grep -q "in $NODEC/ffmpeg, which is already the fallback"'
 cp "$MEDIA/normal.mp4" "$MEDIA/fb-bad.mp4"
 VID2MOS_BIN_DIR="$NODEC" VID2MOS_FALLBACK_BIN_DIR="$ALSOBAD" run "$MEDIA/fb-bad.mp4"
 check "fallback fails too: exit 1, reason names both"        '[ $RC -eq 1 ] && [ -z "$OUTTXT" ] && grep "fb-bad.mp4" "$WORK/vid2mos.log" | grep -q "with the fallback $ALSOBAD/ffmpeg, after no decoder for png in $NODEC/ffmpeg"'
@@ -218,6 +223,34 @@ st=$(VID2MOS_FALLBACK_BIN_DIR="$BIN_DIR" VID2MOS_BIN_DIR="$NODEC" "$SCRIPT" --se
 check "selftest names the fallback ffmpeg"                   'printf "%s" "$st" | grep -q "^fallback_ffmpeg=$BIN_DIR/ffmpeg$"'
 st=$("$SCRIPT" --selftest 2>/dev/null)
 check "selftest says when it is off, and still passes"       'printf "%s" "$st" | grep -q "^fallback_ffmpeg=off$" && printf "%s" "$st" | grep -q "^result=PASS$"'
+
+echo "13d. A video track tag ffmpeg does not know (1.4.2)"
+# A real MOV whose sample entry is renamed: ffmpeg then reports codec "none", as with Canon
+# XF-AVC Intra rewrapped in MOV ("xfia"). Motion JPEG here (named by its tag alone, as H.264 is;
+# MPEG-4 part 2 carries its own descriptor and stays recognised), so the decoder comes from the env.
+gen "$MEDIA/tag-jpeg.mov" -f lavfi -i "testsrc=duration=20:size=640x360:rate=25" -c:v mjpeg -q:v 5 -pix_fmt yuvj420p
+retag() { perl -0777 -pe "s/(stsd.{0,64}?)$2/\${1}$3/s" "$1"; }   # retag <file> <from> <to>
+retag "$MEDIA/tag-jpeg.mov" jpeg zzzz > "$MEDIA/tag-zzzz.mov"
+run "$MEDIA/tag-zzzz.mov"
+check "unknown tag: exit 1, no stdout, no stderr"              '[ $RC -eq 1 ] && [ -z "$OUTTXT" ] && [ -z "$ERRTXT" ]'
+check "unknown tag: the reason names the tag, not just none"   'grep "tag-zzzz.mov" "$WORK/vid2mos.log" | grep FAIL | grep -q "no decoder for none (video track tag zzzz not recognised)"'
+VID2MOS_FORCE_DECODERS="abcd=h264 zzzz=mjpeg" run "$MEDIA/tag-zzzz.mov"
+check "VID2MOS_FORCE_DECODERS names its decoder: exit 0, JPEG" '[ $RC -eq 0 ] && is_one_line && is_jpeg "$OUTTXT" && [ -z "$ERRTXT" ]'
+check "the log says the tag was decoded as the named codec"    'grep "tag-zzzz.mov" "$WORK/vid2mos.log" | grep -q "track tag zzzz not recognised by .*: decoding it as mjpeg"'
+check "the OK line names decoder and tag"                       'grep "tag-zzzz.mov" "$WORK/vid2mos.log" | grep " OK " | grep -q "decoder=mjpeg tag=zzzz input="'
+VID2MOS_FORCE_DECODERS="zzzz=h264" run "$MEDIA/tag-zzzz.mov"
+check "a wrong forced decoder fails and says so"               '[ $RC -eq 1 ] && grep "tag-zzzz.mov" "$WORK/vid2mos.log" | grep FAIL | tail -n 1 | grep -q "decoding track tag zzzz as h264"'
+VID2MOS_FORCE_DECODERS="zzzz=mjpeg;touch\${IFS}$WORK/injected" run "$MEDIA/tag-zzzz.mov"
+check "a decoder name is letters, digits and _ only"           '[ $RC -eq 1 ] && [ ! -e "$WORK/injected" ]'
+if "$FFMPEG" -hide_banner -encoders 2>/dev/null | grep -qE " (libx264|h264_videotoolbox) "; then
+    enc=libx264; "$FFMPEG" -hide_banner -encoders 2>/dev/null | grep -q " libx264 " || enc=h264_videotoolbox
+    gen "$MEDIA/tag-avc1.mov" -f lavfi -i "testsrc=duration=20:size=640x360:rate=25" -c:v "$enc" -pix_fmt yuv420p
+    retag "$MEDIA/tag-avc1.mov" avc1 xfia > "$MEDIA/tag-xfia.mov"
+    run "$MEDIA/tag-xfia.mov"
+    check "xfia (Canon XF-AVC in MOV) is decoded as h264 built in" '[ $RC -eq 0 ] && is_jpeg "$OUTTXT" && grep "tag-xfia.mov" "$WORK/vid2mos.log" | grep " OK " | grep -q "decoder=h264 tag=xfia"'
+else
+    echo "  SKIP  xfia built-in (this ffmpeg has no H.264 encoder to make the sample; run with --bin-dir /usr/local/bin)"
+fi
 
 echo "14. Logging"
 check "log file written"                    '[ -s "$WORK/vid2mos.log" ]'

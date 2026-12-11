@@ -37,6 +37,10 @@
 #     ffmpeg made the preview. Only "no decoder" triggers it: any other failure stays a failure.
 #   * Files that cannot have a preview are named, not retried (1.4.1): an empty file fails at once,
 #     a file ffmpeg cannot open is not tried a second time, and a sound-only movie or MXF says so.
+#   * A video track whose tag ffmpeg does not know (1.4.2) is decoded with a named decoder when the
+#     tag is known to be a format ffmpeg can read: Canon XF-AVC Intra rewrapped in MOV is tagged
+#     "xfia", which every ffmpeg so far reports as codec "none", yet it is plain H.264. Add more
+#     with VID2MOS_FORCE_DECODERS. An unknown tag is named in the log instead of "none".
 #   * --version and --selftest [source-path] for pre-flight checks (see below).
 #   * --test (or VID2MOS_MODE=test) for test runs that stay out of P5's log (see below).
 #
@@ -69,6 +73,8 @@
 #   VID2MOS_LOG_MAX_BYTES  size at which a log file moves to .1, .2, ... (default 20 MB)
 #   VID2MOS_LOG            pin ONE fixed log file instead of daily files (tests)
 #   VID2MOS_SHARED_DIR     also copy every log line to $VID2MOS_SHARED_DIR/vid2mos-<host>-YYYY-MM-DD.log
+#   VID2MOS_FORCE_DECODERS more "tag=decoder" pairs, space-separated, for video tracks ffmpeg
+#                          reports as codec "none" (built in: xfia=h264)
 #   VID2MOS_TIMEOUT        one fixed ffmpeg limit in seconds, whatever the file size
 #   VID2MOS_TIMEOUT_BASE   scaled limit: seconds for any file (default 120)
 #   VID2MOS_TIMEOUT_RATE   scaled limit: MB of file per extra second (default 100)
@@ -78,7 +84,7 @@
 #                          no decoder for the file (default /usr/local/bin; set it empty to turn
 #                          the fallback off)
 
-VERSION="1.4.1"
+VERSION="1.4.2"
 MODE=""
 VERBOSE=""
 TEST_MODE=""
@@ -361,13 +367,15 @@ output_file="$TMP/${base}-${hash}.jpg"
 ffmpeg_log="$TMP/${base}-${hash}.log"
 rm -f "$output_file"
 
+DECODER=()       # (-c:v NAME) when the track's tag is not one ffmpeg knows (1.4.2)
+
 make_mosaic() {   # make_mosaic [seek-seconds]   (no argument = no -ss at all)
     local seek=()
     [ -n "$1" ] && seek=(-ss "$1")
     rm -f "$output_file" "$TIMEOUT_MARK"   # a probe timeout must not be blamed on ffmpeg
     run_limited "$FFMPEG_TIMEOUT" "$FFMPEG" \
         -nostdin -hide_banner -loglevel error \
-        "${seek[@]}" -i "$input_file" \
+        "${seek[@]}" ${DECODER[@]+"${DECODER[@]}"} -i "$input_file" \
         -an -sn -dn \
         -frames 1 \
         -filter:v "select=not(mod(n\,$interval)),scale=320:240,tile=$tiling" \
@@ -397,28 +405,69 @@ missing_decoder() {
            -e 's/.*Decoder (codec \([A-Za-z0-9_]*\)) not found.*/\1/p' "$ffmpeg_log" 2>/dev/null | head -n 1
 }
 
+# The video track's tag ("xfia", "avc1"), as ffprobe reads it, or empty.
+track_tag() { probe stream=codec_tag_string | tr -cd 'A-Za-z0-9_.-'; }
+
+# The decoder to force for a tag ffmpeg reports as codec "none", or empty. Built-in pairs are
+# only those seen on real files; a site adds its own with VID2MOS_FORCE_DECODERS="tag=decoder".
+forced_decoder() {
+    local pair
+    for pair in xfia=h264 $VID2MOS_FORCE_DECODERS; do
+        case "$pair" in "$1"=*) printf '%s' "${pair#*=}" | tr -cd 'A-Za-z0-9_'; return 0;; esac
+    done
+    return 0
+}
+
 try_mosaic
 fallback_note=""
 no_decoder=""
+tag=""
 if [ ! -s "$output_file" ] && [ ! -e "$TIMEOUT_MARK" ]; then
     no_decoder=$(missing_decoder)
 fi
+# Codec "none": ffmpeg did not recognise the track's tag at all (1.4.2). When the tag is a known
+# alias of a format ffmpeg reads, the same ffmpeg is run again with that decoder named.
+if [ "$no_decoder" = "none" ]; then
+    tag=$(track_tag)
+    forced=$(forced_decoder "$tag")
+    if [ -n "$tag" ] && [ -n "$forced" ]; then
+        log "track tag $tag not recognised by $FFMPEG: decoding it as $forced input=\"$input_file\""
+        DECODER=(-c:v "$forced")
+        try_mosaic
+        if [ -s "$output_file" ]; then
+            no_decoder=""
+            fallback_note=" decoder=$forced tag=$tag"
+        elif [ ! -e "$TIMEOUT_MARK" ]; then
+            fail "ffmpeg failed (rc=$rc) decoding track tag $tag as $forced see $ffmpeg_log"
+        else
+            no_decoder=""
+        fi
+    fi
+fi
+# How the missing codec is named in a failure: "none" says nothing, the tag does.
+decoder_text="$no_decoder"
+[ "$no_decoder" = "none" ] && decoder_text="none (video track tag ${tag:-unknown} not recognised)"
 if [ -n "$no_decoder" ]; then
     if [ -n "$FALLBACK_BIN" ] && [ "$FALLBACK_BIN" != "$AW_BIN" ] && [ "$FALLBACK_BIN/ffmpeg" != "$FFMPEG" ] \
        && [ -x "$FALLBACK_BIN/ffmpeg" ] && [ -x "$FALLBACK_BIN/ffprobe" ]; then
-        log "no decoder for $no_decoder in $FFMPEG: trying $FALLBACK_BIN/ffmpeg input=\"$input_file\""
+        log "no decoder for $decoder_text in $FFMPEG: trying $FALLBACK_BIN/ffmpeg input=\"$input_file\""
         first_ffmpeg="$FFMPEG"
         FFMPEG="$FALLBACK_BIN/ffmpeg"; FFPROBE="$FALLBACK_BIN/ffprobe"
         try_mosaic
         if [ -s "$output_file" ]; then
             fallback_note=" fallback=\"$FFMPEG\" codec=$no_decoder"
         elif [ ! -e "$TIMEOUT_MARK" ]; then
-            fail "ffmpeg failed (rc=$rc) with the fallback $FFMPEG, after no decoder for $no_decoder in $first_ffmpeg see $ffmpeg_log"
+            fail "ffmpeg failed (rc=$rc) with the fallback $FFMPEG, after no decoder for $decoder_text in $first_ffmpeg see $ffmpeg_log"
         fi
     elif [ -z "$FALLBACK_BIN" ]; then
-        fail "ffmpeg has no decoder for $no_decoder (rc=$rc), fallback off see $ffmpeg_log"
+        fail "ffmpeg has no decoder for $decoder_text (rc=$rc), fallback off see $ffmpeg_log"
+    elif [ "$FALLBACK_BIN" = "$AW_BIN" ]; then
+        fail "ffmpeg has no decoder for $decoder_text (rc=$rc), the fallback folder is P5's own see $ffmpeg_log"
+    elif [ "$FALLBACK_BIN/ffmpeg" = "$FFMPEG" ]; then
+        # 1.4.2: this used to read "no fallback ffmpeg in /usr/local/bin" although it is there.
+        fail "ffmpeg has no decoder for $decoder_text (rc=$rc) in $FFMPEG, which is already the fallback see $ffmpeg_log"
     else
-        fail "ffmpeg has no decoder for $no_decoder (rc=$rc), no fallback ffmpeg in $FALLBACK_BIN see $ffmpeg_log"
+        fail "ffmpeg has no decoder for $decoder_text (rc=$rc), no usable ffmpeg and ffprobe in $FALLBACK_BIN for $(id -un 2>/dev/null) see $ffmpeg_log"
     fi
 fi
 
