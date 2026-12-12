@@ -32,9 +32,9 @@ Install it for P5, on **every** machine that may make previews:
 sudo ./prepare-client.sh
 ```
 
-Where the clients are managed with Munki or a similar tool, a package that installs the script to
-the same path does this on every client at once; the [full guide](VID2MOS-HARDENED-README.md#as-a-package-with-munki-or-another-mac-management-tool)
-shows how to build one.
+Where the clients are managed with Munki or a similar tool, `./build-pkgs.sh` makes a package that
+installs the script to the same path, for every client at once, and a second one with the testing
+tools; see the [full guide](VID2MOS-HARDENED-README.md#as-a-package-with-munki-or-another-mac-management-tool).
 
 Then set P5's preview script to `/Library/Scripts/vid2mos-hardened.sh`. Settings, manual install and
 test results are in the [full guide](VID2MOS-HARDENED-README.md).
@@ -45,6 +45,7 @@ test results are in the [full guide](VID2MOS-HARDENED-README.md).
 |---|---|---|
 | Make previews | **`vid2mos-hardened.sh`** | [Full guide](VID2MOS-HARDENED-README.md) |
 | Get a Mac ready, or check that it is | `prepare-client.sh` | [Use with P5](VID2MOS-HARDENED-README.md#use-with-archiware-p5) |
+| Install the script (and the tools) on many Macs with Munki | `build-pkgs.sh` | [As a package](VID2MOS-HARDENED-README.md#as-a-package-with-munki-or-another-mac-management-tool) |
 | See which runs failed or never finished, on which machine | `vid2mos-log-summary.sh` | [Use with P5](VID2MOS-HARDENED-README.md#use-with-archiware-p5) |
 | Know which file types are on my storage, and which can have previews | `type-survey.sh` | [Type survey](TYPE-SURVEY-README.md) |
 | Know how many files are too big for the time limit | `size-survey.sh` | [Sizing and retrying](RETRY-AND-SIZE-README.md) |

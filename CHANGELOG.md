@@ -4,11 +4,19 @@ Earlier versions (1.0.0, 1.1.0) are described in the git history and the README.
 
 ## Unreleased
 
+### Features
+- **`build-pkgs.sh` builds installer packages** for Munki or another Mac management tool: one with
+  the preview script (`/Library/Scripts/vid2mos-hardened.sh`, versioned as the script) and one with
+  the testing and survey tools (`/Library/Scripts/vid2mos-tools/`, versioned as the script plus the
+  commits that changed them, so a tool change alone is an update). Files are copied without
+  extended attributes, mode 755, root:wheel, and each built package is opened and checked for
+  exactly that. Unsigned by default; `--sign` uses mac-release-kit. Copying the script by hand left
+  room for a quarantine flag or wrong mode on one client among many. 9 tests.
+
 ### Docs
-- **Deploying with Munki.** `VID2MOS-HARDENED-README.md` gives a package recipe (`pkgbuild`, the
-  script's own version as the package version) for installing and updating the script on every
-  client through Munki or another Mac management tool; the README points to it. 1.4.3 reached
-  production clients that way.
+- **Deploying with Munki.** `VID2MOS-HARDENED-README.md` has a section on installing and updating
+  the script on every client through Munki or another Mac management tool, with `build-pkgs.sh`;
+  the README points to it. 1.4.3 reached production clients in a package.
 
 ## 1.4.3
 

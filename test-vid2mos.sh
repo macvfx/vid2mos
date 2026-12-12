@@ -592,6 +592,30 @@ if [ -x "$PREP" ]; then
 fi
 
 echo
+echo "build-pkgs.sh"
+BPK="$HERE/build-pkgs.sh"
+if [ -x "$BPK" ] && command -v pkgbuild >/dev/null 2>&1; then
+    PK="$WORK/pkgs"; VER=$(sed -n 's/^VERSION="\(.*\)"$/\1/p' "$SCRIPT")
+    out=$("$BPK" --output-dir "$PK" --tools-version 9.8.7 2>&1); prc=$?
+    check "builds both packages"                          '[ $prc -eq 0 ] && [ -f "$PK/vid2mos-hardened-$VER.pkg" ] && [ -f "$PK/vid2mos-tools-9.8.7.pkg" ]'
+    check "writes a sha256 beside each"                   '(cd "$PK" && shasum -a 256 -c vid2mos-hardened-$VER.sha256.txt vid2mos-tools-9.8.7.sha256.txt >/dev/null)'
+    pkgutil --expand-full "$PK/vid2mos-hardened-$VER.pkg" "$PK/s" >/dev/null 2>&1
+    pkgutil --expand-full "$PK/vid2mos-tools-9.8.7.pkg" "$PK/t" >/dev/null 2>&1
+    check "script package: just the script, unchanged"   '[ "$(ls "$PK/s/Payload")" = "vid2mos-hardened.sh" ] && cmp -s "$SCRIPT" "$PK/s/Payload/vid2mos-hardened.sh"'
+    check "script package: /Library/Scripts, script version" 'grep -q "install-location=\"/Library/Scripts\"" "$PK/s/PackageInfo" && grep -q "version=\"$VER\"" "$PK/s/PackageInfo"'
+    check "files 755 root:wheel, install folder 755"      '! lsbom "$PK/s/Bom" "$PK/t/Bom" | grep -v "/\._" | awk -F"\t" "\$3 != \"0/0\" || (\$2 !~ /^(100755|40755)\$/)" | grep -q .'
+    check "tools package: the tools and a script copy"   '[ "$(ls "$PK/t/Payload" | wc -l | tr -d " ")" = 9 ] && [ -f "$PK/t/Payload/batch-vid2mos.sh" ] && cmp -s "$SCRIPT" "$PK/t/Payload/vid2mos-hardened.sh" && [ ! -e "$PK/t/Payload/build-pkgs.sh" ]'
+    check "tools package: installs in vid2mos-tools"     'grep -q "install-location=\"/Library/Scripts/vid2mos-tools\"" "$PK/t/PackageInfo"'
+    out=$("$BPK" --output-dir "$PK/o" --only script --id-prefix com.example.vid2mos 2>&1); prc=$?
+    check "--only script and --id-prefix"                 '[ $prc -eq 0 ] && [ "$(ls "$PK/o" | grep -c pkg$)" = 1 ] && printf "%s" "$out" | grep -q "identifier com.example.vid2mos,"'
+    "$BPK" --only bogus >/dev/null 2>&1; r1=$?; "$BPK" --tools-version 1.x >/dev/null 2>&1; r2=$?
+    "$BPK" --skip-notarize >/dev/null 2>&1; r3=$?
+    check "bad options exit 2"                            '[ $r1 -eq 2 ] && [ $r2 -eq 2 ] && [ $r3 -eq 2 ]'
+else
+    echo "  (skipped: needs macOS pkgbuild)"
+fi
+
+echo
 echo "Result: $pass passed, $fail failed"
 
 # ------------------------------------------------------- original, for contrast

@@ -127,27 +127,40 @@ Then point P5's preview script setting at that path.
 ### As a package, with Munki or another Mac management tool
 
 Where the clients are already managed, a package does the same install on every client in one
-step, and updates them the same way. The package only needs to put the script at
-`/Library/Scripts/vid2mos-hardened.sh`, owned by root, mode 755. Give it the script's own version,
-so Munki sees each new script as an update:
+step, and updates them the same way. `build-pkgs.sh` makes two, in `./build`:
 
 ```bash
-VER=$(sed -n 's/^VERSION="\(.*\)"$/\1/p' vid2mos-hardened.sh)
-mkdir -p payload/Library/Scripts
-install -m 755 vid2mos-hardened.sh payload/Library/Scripts/
-xattr -cr payload
-pkgbuild --root payload --identifier com.example.vid2mos-hardened --version "$VER" \
-  --ownership recommended "vid2mos-hardened-$VER.pkg"
-pkgutil --payload-files "vid2mos-hardened-$VER.pkg"    # the script and its folders, no ._ files
+./build-pkgs.sh                                  # both packages, unsigned
+./build-pkgs.sh --only script                    # just the preview script
+./build-pkgs.sh --id-prefix com.example.vid2mos --output-dir /path/to/builds
 ```
 
-Use your own identifier in place of `com.example`. Then `munkiimport vid2mos-hardened-$VER.pkg` and
-make it available to the preview clients (and the P5 server, if it makes previews). Munki installs as
-root, so there is no quarantine flag to clear.
+| Package | Installs | Version |
+|---|---|---|
+| `vid2mos-hardened-<version>.pkg` | `/Library/Scripts/vid2mos-hardened.sh`, the script P5 runs | the script's `VERSION`, e.g. `1.4.3` |
+| `vid2mos-tools-<version>.pkg` | the testing and survey scripts in `/Library/Scripts/vid2mos-tools/`, with their own copy of the script, which `batch-vid2mos.sh` and `test-vid2mos.sh` use | the script's version plus the number of commits that changed these files, e.g. `1.4.3.19` |
 
-After Munki has run, confirm the new version on each machine: `sudo /Library/Scripts/vid2mos-hardened.sh
---selftest` there, or the Versions card in P5 Preview Monitor, which reads every machine's script
-version over SSH. P5's preview script setting is unchanged by a package; set it once, as above.
+Every file is copied without extended attributes (no quarantine or provenance flag), made mode 755
+and packaged owned by root:wheel; the install folders stay 755. The script then opens each package
+it built and checks exactly that, and writes a `.sha256.txt` beside it. Because the version comes
+from the files, Munki sees each new script, or a changed tool, as an update. It warns when the
+files have uncommitted changes, which the version would not show.
+
+`--id-prefix` sets the identifiers (`PREFIX` and `PREFIX.tools`; default
+`com.github.macvfx.vid2mos`). Keep it the same from one version to the next: it is the receipt
+`pkgutil --pkg-info` reports on each machine. If you already deploy the script in a package of your
+own, use that package's identifier.
+
+Unsigned packages are fine for Munki, which installs as root with no Gatekeeper check. For a signed
+and notarized package, `--sign` hands each payload to `build-sign-notarize-pkg.sh` from
+mac-release-kit (`MAC_RELEASE_KIT` names its folder), which needs a Developer ID Installer identity
+in `MAC_PKG_SIGN_IDENTITY`.
+
+Then `munkiimport` the package and make it available to the preview clients (and the P5 server, if
+it makes previews). After Munki has run, confirm the version on each machine with `sudo
+/Library/Scripts/vid2mos-hardened.sh --selftest` there, or the Versions card in P5 Preview Monitor,
+which reads every machine's script version over SSH. A package does not change P5's preview script
+setting; set it once, as above.
 
 **Install it on every machine that may generate previews.** In my tests, when a P5 client was
 enabled for preview generation, the server ran none of the previews itself; all runs were in the
