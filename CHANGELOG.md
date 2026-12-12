@@ -2,6 +2,14 @@
 
 Earlier versions (1.0.0, 1.1.0) are described in the git history and the README.
 
+## Unreleased
+
+### Docs
+- **Deploying with Munki.** `VID2MOS-HARDENED-README.md` gives a package recipe (`pkgbuild`, the
+  script's own version as the package version) for installing and updating the script on every
+  client through Munki or another Mac management tool; the README points to it. 1.4.3 reached
+  production clients that way.
+
 ## 1.4.3
 
 ### Fixes

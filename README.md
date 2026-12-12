@@ -32,6 +32,10 @@ Install it for P5, on **every** machine that may make previews:
 sudo ./prepare-client.sh
 ```
 
+Where the clients are managed with Munki or a similar tool, a package that installs the script to
+the same path does this on every client at once; the [full guide](VID2MOS-HARDENED-README.md#as-a-package-with-munki-or-another-mac-management-tool)
+shows how to build one.
+
 Then set P5's preview script to `/Library/Scripts/vid2mos-hardened.sh`. Settings, manual install and
 test results are in the [full guide](VID2MOS-HARDENED-README.md).
 

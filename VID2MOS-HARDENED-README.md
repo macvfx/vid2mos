@@ -124,6 +124,31 @@ sudo chmod 755 /Library/Scripts/vid2mos-hardened.sh
 
 Then point P5's preview script setting at that path.
 
+### As a package, with Munki or another Mac management tool
+
+Where the clients are already managed, a package does the same install on every client in one
+step, and updates them the same way. The package only needs to put the script at
+`/Library/Scripts/vid2mos-hardened.sh`, owned by root, mode 755. Give it the script's own version,
+so Munki sees each new script as an update:
+
+```bash
+VER=$(sed -n 's/^VERSION="\(.*\)"$/\1/p' vid2mos-hardened.sh)
+mkdir -p payload/Library/Scripts
+install -m 755 vid2mos-hardened.sh payload/Library/Scripts/
+xattr -cr payload
+pkgbuild --root payload --identifier com.example.vid2mos-hardened --version "$VER" \
+  --ownership recommended "vid2mos-hardened-$VER.pkg"
+pkgutil --payload-files "vid2mos-hardened-$VER.pkg"    # the script and its folders, no ._ files
+```
+
+Use your own identifier in place of `com.example`. Then `munkiimport vid2mos-hardened-$VER.pkg` and
+make it available to the preview clients (and the P5 server, if it makes previews). Munki installs as
+root, so there is no quarantine flag to clear.
+
+After Munki has run, confirm the new version on each machine: `sudo /Library/Scripts/vid2mos-hardened.sh
+--selftest` there, or the Versions card in P5 Preview Monitor, which reads every machine's script
+version over SSH. P5's preview script setting is unchanged by a package; set it once, as above.
+
 **Install it on every machine that may generate previews.** In my tests, when a P5 client was
 enabled for preview generation, the server ran none of the previews itself; all runs were in the
 client's log. A client that lacks the script, or cannot read the source path, produces the
