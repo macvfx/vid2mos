@@ -62,12 +62,13 @@ and so on, as searchable index fields), see [mdscraper](https://github.com/macvf
 A macOS app that watches preview generation on the P5 server and every client by reading
 `vid2mos-hardened.sh`'s logs, and repairs failed previews: it finds each file in P5, restores it if the source is
 gone, makes the preview again on a client and attaches it to the archive entry. Its releases are
-published here, as pre-releases; see [0.3.6](p5-preview-monitor/RELEASE-NOTES-0.3.6.md) (latest),
-[0.3.5](p5-preview-monitor/RELEASE-NOTES-0.3.5.md), [0.3.4](p5-preview-monitor/RELEASE-NOTES-0.3.4.md), [0.3.2](p5-preview-monitor/RELEASE-NOTES-0.3.2.md), [0.3.1](p5-preview-monitor/RELEASE-NOTES-0.3.1.md) and
+published here, as pre-releases; see [0.3.7](p5-preview-monitor/RELEASE-NOTES-0.3.7.md) (latest),
+[0.3.6](p5-preview-monitor/RELEASE-NOTES-0.3.6.md), [0.3.5](p5-preview-monitor/RELEASE-NOTES-0.3.5.md), [0.3.4](p5-preview-monitor/RELEASE-NOTES-0.3.4.md), [0.3.2](p5-preview-monitor/RELEASE-NOTES-0.3.2.md), [0.3.1](p5-preview-monitor/RELEASE-NOTES-0.3.1.md) and
 [0.3.0](p5-preview-monitor/RELEASE-NOTES-0.3.0.md). Since 0.3.4 it also shows each machine's script and ffmpeg versions and
 can copy the latest `vid2mos-hardened.sh` to a machine for you to install. Since 0.3.5 its diagnostics can be
 sanitized for sharing, it follows several P5 jobs at once, and a retry can be copied as a Terminal command with no time limit. Since 0.3.6 **Inspect…** asks a machine why a
-file gets no preview (missing, a link, empty, unreadable, or a video track tag ffmpeg does not know).
+file gets no preview (missing, a link, empty, unreadable, or a video track tag ffmpeg does not know). Since 0.3.7 a JPEG you made by hand,
+for a file too large for a retry, can be attached like a retry's preview.
 
 ## Credit and licence
 
