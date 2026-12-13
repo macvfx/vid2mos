@@ -375,6 +375,15 @@ check "VID2MOS_FOLLOW_SYMLINKS=1 previews the target"    '[ $RC -eq 0 ] && is_jp
 rm -f "$MEDIA/link.mp4" "$MEDIA/broken-link.mp4"
 
 echo
+echo "Synology @eaDir thumbnails are not previewed (1.4.4)"
+mkdir -p "$MEDIA/@eaDir/normal.mp4"; cp "$MEDIA/normal.mp4" "$MEDIA/@eaDir/normal.mp4/SYNOVIDEO_VIDEO_SCREENSHOT.mp4"
+: > "$WORK/vid2mos.log"
+run "$MEDIA/@eaDir/normal.mp4/SYNOVIDEO_VIDEO_SCREENSHOT.mp4"
+check "an @eaDir file fails at once, stdout and stderr empty" '[ $RC -eq 1 ] && [ -z "$OUTTXT" ] && [ -z "$ERRTXT" ] && [ $SECS -le 2 ]'
+check "the reason names @eaDir"                          'grep -q "FAIL .*source is in a Synology @eaDir folder, not previewed" "$WORK/vid2mos.log"'
+rm -rf "$MEDIA/@eaDir"
+
+echo
 echo "Files that cannot have a preview are named, and not tried twice (1.4.1)"
 : > "$MEDIA/empty.mov"; : > "$WORK/vid2mos.log"
 VID2MOS_BIN_DIR="$ALSOBAD" run "$MEDIA/empty.mov"
@@ -449,9 +458,10 @@ BATCH="$HERE/batch-vid2mos.sh"
 if [ -x "$BATCH" ]; then
     BM="$WORK/batch"; mkdir -p "$BM/media" "$BM/daily"
     cp "$MEDIA/normal.mp4" "$MEDIA/short3s.mp4" "$BM/media/"
+    mkdir -p "$BM/media/@eaDir"; cp "$MEDIA/normal.mp4" "$BM/media/@eaDir/thumb.mp4"
     out=$(env -u VID2MOS_LOG VID2MOS_LOG_DIR="$BM/daily" VID2MOS_SHARED_DIR="$TM/shared" \
         "$BATCH" "$BM/media" --script "$SCRIPT" --bin-dir "$BIN_DIR" --report "$BM/r.tsv" 2>&1); brc=$?
-    check "batch passes on good media"                  '[ $brc -eq 0 ] && [ "$(grep -c . "$BM/r.tsv")" -eq 3 ]'
+    check "batch passes on good media, skips @eaDir"                '[ $brc -eq 0 ] && [ "$(grep -c . "$BM/r.tsv")" -eq 3 ]'
     check "batch writes its own tagged log"             '[ "$(grep -c "mode=test pid=[0-9]* OK " "$BM/r.log")" -eq 2 ]'
     check "batch leaves daily and shared folders empty" '[ -z "$(ls -A "$BM/daily")" ] && [ -z "$(ls -A "$TM/shared")" ]'
     out=$(env -u VID2MOS_LOG "$BATCH" "$BM/media" --script "$SCRIPT" --ffmpeg "$FK/ffmpeg" --report "$BM/f.tsv" 2>&1); brc=$?
@@ -499,9 +509,9 @@ echo "size-survey.sh"
 SURVEY="$HERE/size-survey.sh"
 if [ -x "$SURVEY" ]; then
     SV="$WORK/survey"; mkdir -p "$SV/m/Lib.fcpbundle/E"
-    cp "$MEDIA/normal.mp4" "$SV/m/a.mp4"; mkfile -n 3m "$SV/m/Lib.fcpbundle/E/big.MOV"; ln -s "$SV/m/a.mp4" "$SV/m/l.mov"
+    cp "$MEDIA/normal.mp4" "$SV/m/a.mp4"; mkdir "$SV/m/@eaDir"; cp "$MEDIA/normal.mp4" "$SV/m/@eaDir/t.mp4"; ln -s "$SV/m/a.mp4" "$SV/m/@eaDir/t.mov"; mkfile -n 3m "$SV/m/Lib.fcpbundle/E/big.MOV"; ln -s "$SV/m/a.mp4" "$SV/m/l.mov"
     out=$("$SURVEY" "$SV/m" --report "$SV/r.tsv" --rate 1 --timeout 2 2>&1); src=$?
-    check "survey counts files, not links"               '[ $src -eq 0 ] && printf "%s" "$out" | grep -q "^Video files     : 2" && printf "%s" "$out" | grep -q "^Symbolic links  : 1"'
+    check "survey counts files, not links or @eaDir"            '[ $src -eq 0 ] && printf "%s" "$out" | grep -q "^Video files     : 2" && printf "%s" "$out" | grep -q "^Symbolic links  : 1"'
     check "survey flags files inside a library"          'printf "%s" "$out" | grep -q "^Inside .fcpbundle: 1"'
     check "survey counts files too big for the timeout"  'printf "%s" "$out" | grep -q "1 file(s) take longer than the 2s timeout"'
     check "survey report has one row per file"           '[ "$(grep -c . "$SV/r.tsv")" -eq 3 ]'

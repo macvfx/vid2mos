@@ -4,6 +4,15 @@ Earlier versions (1.0.0, 1.1.0) are described in the git history and the README.
 
 ## Unreleased
 
+### Fixes
+- **Synology `@eaDir` thumbnails were previewed as footage** (`vid2mos-hardened.sh` 1.4.4). A
+  Synology NAS writes thumbnails into `@eaDir` folders under the media's own names and extensions,
+  so a plan on a share counted them as video and ffmpeg spent a run on each, previewing a
+  thumbnail or failing on an unreadable stub. A path with an `@eaDir` folder now fails at once,
+  without ffprobe or ffmpeg, as `source is in a Synology @eaDir folder, not previewed`.
+  `batch-vid2mos.sh` and `size-survey.sh` leave the folders out when walking a folder, as
+  `type-survey.sh` already did. P5 itself still archives them: exclude `@eaDir` in the plan. 3 tests.
+
 ### Features
 - **`build-pkgs.sh` builds installer packages** for Munki or another Mac management tool: one with
   the preview script (`/Library/Scripts/vid2mos-hardened.sh`, versioned as the script) and one with

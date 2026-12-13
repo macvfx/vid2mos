@@ -103,12 +103,12 @@ while IFS= read -r f; do
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(basename "$f")" "$rc" "$n_jpg" "$secs" "$o_jpg" "$f" >> "$REPORT"
     printf '%-4s %-3s %4ss  %s\n' "$n_jpg" "${o_jpg}" "$secs" "$(basename "$f")"
     [ -n "$KEEP" ] || rm -f "$new"
-done < <(find "$DIR" -type f \( \
+done < <(find "$DIR" -name '@eaDir' -prune -o -type f \( \
     -iname '*.mov' -o -iname '*.mp4' -o -iname '*.m4v' -o -iname '*.mxf' -o -iname '*.mkv' \
     -o -iname '*.avi' -o -iname '*.mts' -o -iname '*.m2ts' -o -iname '*.ts' -o -iname '*.mpg' \
     -o -iname '*.mpeg' -o -iname '*.wmv' -o -iname '*.webm' -o -iname '*.r3d' -o -iname '*.braw' \
     -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.tif' -o -iname '*.tiff' \
-    \) ! -name '._*' | sort)
+    \) ! -name '._*' -print | sort)
 
 echo
 echo "------------------------------------------------------------"

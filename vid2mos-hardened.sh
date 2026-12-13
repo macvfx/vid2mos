@@ -30,6 +30,8 @@
 #     the same name in different folders cannot overwrite each other's preview.
 #   * The result is checked: a missing or empty JPG is a failure, not a printed path.
 #   * A symbolic link is not previewed (1.2.1): it fails at once with its own reason.
+#   * A file inside a Synology @eaDir folder is not previewed (1.4.4): it fails at once with its own
+#     reason. Those are the NAS's thumbnails, not footage; exclude @eaDir in the P5 plan as well.
 #   * Optional second copy of the log in a shared folder (VID2MOS_SHARED_DIR), one file per
 #     host per day, so a monitor can read every machine's runs from one place. The copy is
 #     best effort: it is written in the background and can never delay or fail a run.
@@ -87,7 +89,7 @@
 #                          no decoder for the file (default /usr/local/bin; set it empty to turn
 #                          the fallback off)
 
-VERSION="1.4.3"
+VERSION="1.4.4"
 MODE=""
 VERBOSE=""
 TEST_MODE=""
@@ -312,6 +314,9 @@ is_posint() { case "$1" in ''|*[!0-9]*) return 1;; *) [ "$1" -ge 1 ];; esac; }
 if [ -L "$input_file" ] && [ "${VID2MOS_FOLLOW_SYMLINKS:-}" != 1 ]; then
     fail "source is a symbolic link, not previewed"
 fi
+# A Synology NAS keeps thumbnails in @eaDir folders under the media's own names and extensions (1.4.4):
+# they are not the footage, and a preview of one would only be a picture of a thumbnail.
+case "$input_file" in */@eaDir/*) fail "source is in a Synology @eaDir folder, not previewed";; esac
 [ -f "$input_file" ]     || fail "input file not found or not readable"
 # An empty file has no picture however often it is tried (1.4.1). Said before ffmpeg is started.
 [ -s "$input_file" ]     || fail "source is empty (0 bytes), not previewed"

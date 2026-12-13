@@ -83,6 +83,13 @@ before 1.4.3), `VID2MOS_PROBE_TIMEOUT`, `VID2MOS_SHARED_DIR`,
 `VID2MOS_MODE` (`test`, as `--test`), `VID2MOS_FOLLOW_SYMLINKS` (`1` = preview what a symbolic
 link points to; by default, since 1.2.1, a link is logged as "source is a symbolic link, not previewed").
 
+**Synology `@eaDir` folders (1.4.4).** A Synology NAS keeps its own thumbnails in `@eaDir` folders,
+under the media's names and extensions, so they look like video to P5. A file whose path has an
+`@eaDir` folder fails at once, without ffprobe or ffmpeg, as "source is in a Synology @eaDir
+folder, not previewed". P5 still archives those files: add `@eaDir` to the archive plan's
+exclusions so they never reach the index. `batch-vid2mos.sh` and `size-survey.sh` leave the
+folders out too, as `type-survey.sh` already did.
+
 ## Test mode (1.2.0)
 
 Testing on a machine that also makes P5's previews should not add runs to P5's log, which is

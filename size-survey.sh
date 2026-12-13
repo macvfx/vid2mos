@@ -44,10 +44,10 @@ case "$TIMEOUT" in ''|*[!0-9]*) echo "--timeout must be whole seconds"; exit 2;;
 [ -z "$PROBE" ] || [ -x "$FFPROBE" ] || { echo "ffprobe not executable: $FFPROBE"; exit 2; }
 
 EXT='mov|mp4|m4v|mxf|mkv|avi|mts|m2ts|ts|mpg|mpeg|wmv|webm|r3d|braw'
-match() { find "$DIR" "$@" \( -iname '*.mov' -o -iname '*.mp4' -o -iname '*.m4v' -o -iname '*.mxf' \
+match() { find "$DIR" -name '@eaDir' -prune -o "$@" \( -iname '*.mov' -o -iname '*.mp4' -o -iname '*.m4v' -o -iname '*.mxf' \
     -o -iname '*.mkv' -o -iname '*.avi' -o -iname '*.mts' -o -iname '*.m2ts' -o -iname '*.ts' \
     -o -iname '*.mpg' -o -iname '*.mpeg' -o -iname '*.wmv' -o -iname '*.webm' -o -iname '*.r3d' \
-    -o -iname '*.braw' \) ! -name '._*' 2>/dev/null; }
+    -o -iname '*.braw' \) ! -name '._*' -print 2>/dev/null; }
 
 # probe_one <file> -> "duration<TAB>codec<TAB>width<TAB>height", 30 s limit
 probe_one() {
