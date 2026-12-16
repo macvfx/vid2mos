@@ -62,6 +62,20 @@ Changes are listed in the [changelog](CHANGELOG.md).
 P5 can run two scripts on each file it archives. This one makes the **preview**. For the **metadata** (size, codec, frame rate, timecode, date
 and so on, as searchable index fields), see [mdscraper](https://github.com/macvfx/mdscraper), in place of the sample `exiftool.sh`.
 
+## CopyTrust and P5 previews
+
+[CopyTrust](https://github.com/macvfx/MHL#copytrust) is a macOS app for copying and verifying camera cards and folders, with MHL hash
+lists and optional Archiware P5 archiving. Its public documentation and releases are in the MHL repository.
+
+CopyTrust generates its own media metadata and, when enabled, previews for P5. It also adds `CT_*` (CopyTrust) archive index fields,
+including media properties such as `CT_FRAME` and `CT_CODEC`, plus copy-verification details such as `CT_ASSET`, `CT_XXH64`, `CT_STATE`
+and `CT_CARD`.
+
+For archives submitted by CopyTrust, use a P5 plan without its own preview or metadata scripts. A plan that runs vid2mos can replace
+CopyTrust's previews. Use vid2mos and mdscraper for files archived through other workflows; mdscraper's `--map copytrust` option writes
+media properties into the same index fields without recreating CopyTrust's verification evidence.
+See the [CopyTrust User Guide](https://github.com/macvfx/MHL/blob/main/copytrust/CopyTrust_UserGuide.md) for P5 setup and field definitions.
+
 ## P5 Preview Monitor (Mac desktop app)
 
 A macOS app that watches preview generation on the P5 server and every client by reading
