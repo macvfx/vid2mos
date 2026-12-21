@@ -81,7 +81,7 @@ See the [CopyTrust User Guide](https://github.com/macvfx/MHL/blob/main/copytrust
 A macOS app that watches preview generation on the P5 server and every client by reading
 `vid2mos-hardened.sh`'s logs, and repairs failed previews: it finds each file in P5, restores it if the source is
 gone, makes the preview again on a client and attaches it to the archive entry. Its releases are
-published here, as pre-releases; see [0.3.10](p5-preview-monitor/RELEASE-NOTES-0.3.10.md) (latest),
+published here; see [0.4.0](p5-preview-monitor/RELEASE-NOTES-0.4.0.md) (latest), [0.3.10](p5-preview-monitor/RELEASE-NOTES-0.3.10.md),
 [0.3.8](p5-preview-monitor/RELEASE-NOTES-0.3.8.md), [0.3.7](p5-preview-monitor/RELEASE-NOTES-0.3.7.md), [0.3.6](p5-preview-monitor/RELEASE-NOTES-0.3.6.md), [0.3.5](p5-preview-monitor/RELEASE-NOTES-0.3.5.md), [0.3.4](p5-preview-monitor/RELEASE-NOTES-0.3.4.md), [0.3.2](p5-preview-monitor/RELEASE-NOTES-0.3.2.md), [0.3.1](p5-preview-monitor/RELEASE-NOTES-0.3.1.md) and
 [0.3.0](p5-preview-monitor/RELEASE-NOTES-0.3.0.md). Since 0.3.4 it also shows each machine's script and ffmpeg versions and
 can copy the latest `vid2mos-hardened.sh` to a machine for you to install. Since 0.3.5 its diagnostics can be
@@ -97,3 +97,5 @@ The work here is under the [MIT licence](LICENSE). `vid2mos-hardened.sh` is deri
 linked above; what it keeps of that script is Archiware's and is not relicensed here. P5 Preview Monitor is a separate app and is not under this licence. Archiware P5 is a
 product of Archiware GmbH; this project is independent and not affiliated with or supported by
 Archiware. Provided as is, without warranty: test it on copies before relying on it.
+
+Preview Monitor 0.4.0 adds same-client/account ffprobe and optional ExifTool extraction, Metadata Tools detection and one reviewed preview/metadata Apply in Fix previews. Existing values/previews stay unless replacement is explicit; CopyTrust hashes remain protected. See the [0.4.0 notes](p5-preview-monitor/RELEASE-NOTES-0.4.0.md) for workflow and acceptance limits.
