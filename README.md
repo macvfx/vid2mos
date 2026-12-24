@@ -81,7 +81,7 @@ See the [CopyTrust User Guide](https://github.com/macvfx/MHL/blob/main/copytrust
 A macOS app that watches preview generation on the P5 server and every client by reading
 `vid2mos-hardened.sh`'s logs, and repairs failed previews: it finds each file in P5, restores it if the source is
 gone, makes the preview again on a client and attaches it to the archive entry. Its releases are
-published here; see [0.4.0](p5-preview-monitor/RELEASE-NOTES-0.4.0.md) (latest), [0.3.10](p5-preview-monitor/RELEASE-NOTES-0.3.10.md),
+published here; see [0.4.1](p5-preview-monitor/RELEASE-NOTES-0.4.1.md) (latest), [0.4.0](p5-preview-monitor/RELEASE-NOTES-0.4.0.md), [0.3.10](p5-preview-monitor/RELEASE-NOTES-0.3.10.md),
 [0.3.8](p5-preview-monitor/RELEASE-NOTES-0.3.8.md), [0.3.7](p5-preview-monitor/RELEASE-NOTES-0.3.7.md), [0.3.6](p5-preview-monitor/RELEASE-NOTES-0.3.6.md), [0.3.5](p5-preview-monitor/RELEASE-NOTES-0.3.5.md), [0.3.4](p5-preview-monitor/RELEASE-NOTES-0.3.4.md), [0.3.2](p5-preview-monitor/RELEASE-NOTES-0.3.2.md), [0.3.1](p5-preview-monitor/RELEASE-NOTES-0.3.1.md) and
 [0.3.0](p5-preview-monitor/RELEASE-NOTES-0.3.0.md). Since 0.3.4 it also shows each machine's script and ffmpeg versions and
 can copy the latest `vid2mos-hardened.sh` to a machine for you to install. Since 0.3.5 its diagnostics can be
@@ -89,7 +89,8 @@ sanitized for sharing, it follows several P5 jobs at once, and a retry can be co
 file gets no preview (missing, a link, empty, unreadable, or a video track tag ffmpeg does not know). Since 0.3.7 a JPEG you made by hand,
 for a file too large for a retry, can be attached like a retry's preview. Since 0.3.8 a Needs attention line can be
 dismissed once noted, and the versions check also reads `/Library/Scripts/mdscraper.sh`. Since 0.3.10 the
-Versions card offers **Fix…** for an out-of-date mdscraper, and for ffmpeg by copying an installer package you choose.
+Versions card offers **Fix…** for an out-of-date mdscraper, and for ffmpeg by copying an installer package you choose. Since 0.4.1 each JPEG is fully
+decoded before it goes to P5, and Diagnostics lists each request made to P5.
 
 ## Credit and licence
 
