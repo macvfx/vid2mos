@@ -11,4 +11,4 @@ Fix previews can now generate previews and extract metadata on the same client a
 
 Operator testing confirmed combined updates and retrieval in P5 Archive Search for tested entries. A reported P5 web GUI display issue remains undiagnosed. Broader server/file combinations, explicit preview replacement, restart recovery and the oldest supported macOS remain acceptance work; metadata screening is not archive/content verification or permission to delete source files.
 
-Download the DMG and SHA-256 file from [the release](https://github.com/macvfx/vid2mos/releases/tag/v0.4.0%2B60). Install by dragging the app to Applications. Keep your existing settings and SSH setup; check the extraction client's tools before your first metadata run.
+Version 0.4.0 has been replaced by 0.4.1. Download the DMG and SHA-256 file from [the 0.4.1 release](https://github.com/macvfx/vid2mos/releases/tag/v0.4.1%2B62). Install by dragging the app to Applications. Keep your existing settings and SSH setup; check the extraction client's tools before your first metadata run.
