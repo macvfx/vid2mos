@@ -2,7 +2,7 @@
 
 Earlier versions (1.0.0, 1.1.0) are described in the git history and the README.
 
-## Unreleased
+## 1.4.4
 
 ### Fixes
 - **Synology `@eaDir` thumbnails were previewed as footage** (`vid2mos-hardened.sh` 1.4.4). A
