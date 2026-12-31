@@ -1,9 +1,9 @@
-# P5 Preview Monitor 0.4.3 (build 67), pre-release
+# P5 Preview Monitor 0.4.3 (build 67)
 
 A stopped restore now ends, and P5 can be reached over plain HTTP by a full DNS name. Requires macOS 14 or later. Your
 settings and SSH setup are kept.
 
-Pre-release, provided as is, with no support.
+Provided as is, with no support.
 
 ## Fixed
 
